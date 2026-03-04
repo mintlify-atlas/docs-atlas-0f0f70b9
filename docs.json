@@ -1,122 +1,160 @@
 {
   "$schema": "https://mintlify.com/docs.json",
-  "theme": "mint",
-  "name": "Mint Starter Kit",
+  "name": "Motia",
+  "theme": "aspen",
   "colors": {
-    "primary": "#16A34A",
-    "light": "#07C983",
-    "dark": "#15803D"
+    "primary": "#2e7cf6",
+    "light": "#94c4e8",
+    "dark": "#f4f4f4"
   },
-  "favicon": "/favicon.svg",
+  "favicon": "https://media.brand.dev/f0fedbf6-ae1e-43f9-8789-e1b74c5f5f27.jpg",
+  "logo": {
+    "light": "https://media.brand.dev/0795da4f-f9ed-48ec-8eed-36c300566190.svg",
+    "dark": "https://media.brand.dev/0795da4f-f9ed-48ec-8eed-36c300566190.svg"
+  },
+  "navbar": {
+    "primary": {
+      "type": "github",
+      "href": "https://github.com/MotiaDev/motia"
+    }
+  },
+  "footer": {
+    "socials": {
+      "github": "https://github.com/MotiaDev/motia",
+      "twitter": "https://twitter.com/motiadev",
+      "discord": "https://discord.gg/motia"
+    }
+  },
   "navigation": {
     "tabs": [
       {
-        "tab": "Guides",
+        "tab": "Documentation",
         "groups": [
           {
-            "group": "Getting started",
+            "group": "Getting Started",
             "pages": [
-              "index",
+              "introduction",
               "quickstart",
-              "development"
+              "installation",
+              "your-first-step"
             ]
           },
           {
-            "group": "Customization",
+            "group": "Core Concepts",
             "pages": [
-              "essentials/settings",
-              "essentials/navigation"
+              "concepts/steps",
+              "concepts/triggers",
+              "concepts/context",
+              "concepts/discovery",
+              "concepts/iii-engine"
             ]
           },
           {
-            "group": "Writing content",
+            "group": "Triggers",
             "pages": [
-              "essentials/markdown",
-              "essentials/code",
-              "essentials/images",
-              "essentials/reusable-snippets"
+              "triggers/http",
+              "triggers/queue",
+              "triggers/cron",
+              "triggers/state",
+              "triggers/stream"
             ]
           },
           {
-            "group": "AI tools",
+            "group": "Features",
             "pages": [
-              "ai-tools/cursor",
-              "ai-tools/claude-code",
-              "ai-tools/windsurf"
+              "features/state-management",
+              "features/streaming",
+              "features/ai-agents",
+              "features/workflows",
+              "features/observability"
+            ]
+          },
+          {
+            "group": "Deployment",
+            "pages": [
+              "deployment/overview",
+              "deployment/docker",
+              "deployment/production",
+              "deployment/configuration"
+            ]
+          },
+          {
+            "group": "Guides",
+            "pages": [
+              "guides/building-apis",
+              "guides/background-jobs",
+              "guides/real-time-streaming",
+              "guides/ai-integration",
+              "guides/multi-language"
             ]
           }
         ]
       },
       {
-        "tab": "API reference",
+        "tab": "API Reference",
         "groups": [
           {
-            "group": "API documentation",
+            "group": "TypeScript/JavaScript",
             "pages": [
-              "api-reference/introduction"
+              "api/typescript/motia",
+              "api/typescript/step",
+              "api/typescript/context",
+              "api/typescript/triggers",
+              "api/typescript/stream-client"
             ]
           },
           {
-            "group": "Endpoint examples",
+            "group": "Python",
             "pages": [
-              "api-reference/endpoint/get",
-              "api-reference/endpoint/create",
-              "api-reference/endpoint/delete",
-              "api-reference/endpoint/webhook"
+              "api/python/motia",
+              "api/python/step",
+              "api/python/context",
+              "api/python/triggers"
+            ]
+          },
+          {
+            "group": "iii SDK",
+            "pages": [
+              "api/sdk/overview",
+              "api/sdk/nodejs",
+              "api/sdk/python",
+              "api/sdk/rust"
+            ]
+          },
+          {
+            "group": "iii Engine",
+            "pages": [
+              "api/engine/overview",
+              "api/engine/modules",
+              "api/engine/protocol",
+              "api/engine/configuration"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "Examples",
+        "groups": [
+          {
+            "group": "Tutorials",
+            "pages": [
+              "examples/hello-world",
+              "examples/todo-api",
+              "examples/message-queue",
+              "examples/scheduled-tasks"
+            ]
+          },
+          {
+            "group": "Advanced Examples",
+            "pages": [
+              "examples/ai-chatbot",
+              "examples/real-time-dashboard",
+              "examples/workflow-orchestration",
+              "examples/multi-language-app"
             ]
           }
         ]
       }
-    ],
-    "global": {
-      "anchors": [
-        {
-          "anchor": "Documentation",
-          "href": "https://mintlify.com/docs",
-          "icon": "book-open-cover"
-        },
-        {
-          "anchor": "Blog",
-          "href": "https://mintlify.com/blog",
-          "icon": "newspaper"
-        }
-      ]
-    }
-  },
-  "logo": {
-    "light": "/logo/light.svg",
-    "dark": "/logo/dark.svg"
-  },
-  "navbar": {
-    "links": [
-      {
-        "label": "Support",
-        "href": "mailto:hi@mintlify.com"
-      }
-    ],
-    "primary": {
-      "type": "button",
-      "label": "Dashboard",
-      "href": "https://dashboard.mintlify.com"
-    }
-  },
-  "contextual": {
-    "options": [
-     "copy",
-     "view",
-     "chatgpt",
-     "claude",
-     "perplexity",
-     "mcp",
-     "cursor",
-     "vscode"
-   ]
-  },
-  "footer": {
-    "socials": {
-      "x": "https://x.com/mintlify",
-      "github": "https://github.com/mintlify",
-      "linkedin": "https://linkedin.com/company/mintlify"
-    }
+    ]
   }
 }

@@ -1,0 +1,279 @@
+---
+title: Introduction to Motia
+description: Build production-grade backends with a single primitive - Steps. APIs, background jobs, workflows, AI agents, streaming, and observability unified in one framework.
+---
+
+## What is Motia?
+
+Backend development today is fragmented. APIs live in one framework, background jobs in another, queues and schedulers elsewhere, and now AI agents and streaming systems have their own runtimes. Add observability and state management on top, and you're stitching together half a dozen tools before writing your first feature.
+
+**Motia unifies all of these concerns around one core primitive: the Step.**
+
+Just as React made frontend development simple by introducing components, Motia redefines backend development with Steps - a single primitive that handles everything.
+
+<Note>
+Motia 1.0-RC is now powered by the [iii engine](https://iii.dev), a Rust-based runtime that manages queues, state, streams, cron, and observability through a single `iii-config.yaml`.
+</Note>
+
+## The Core Primitive: the Step
+
+A Step is just a file with a `config` and a `handler`. Motia auto-discovers these files and connects them automatically.
+
+Every backend pattern - API endpoints, background jobs, queues, workflows, AI agents, streaming, observability, and state - is expressed with the same primitive.
+
+### Simple Example
+
+Here's a simple example of two Steps working together: an HTTP Step that enqueues a message, and a Queue Step that processes it.
+
+<CodeGroup>
+
+```typescript TypeScript
+// steps/send-message.step.ts
+export const config = {
+  name: 'SendMessage',
+  triggers: [
+    {
+      type: 'http',
+      method: 'POST',
+      path: '/messages',
+    }
+  ],
+  enqueues: ['message.sent']
+};
+
+export const handler = async (req, { enqueue }) => {
+  await enqueue({
+    topic: 'message.sent',
+    data: { text: req.body.text }
+  });
+  return { status: 200, body: { ok: true } };
+};
+```
+
+```javascript JavaScript
+// steps/send-message.step.js
+const config = {
+  name: 'SendMessage',
+  triggers: [
+    {
+      type: 'http',
+      method: 'POST',
+      path: '/messages',
+    }
+  ],
+  enqueues: ['message.sent']
+};
+
+const handler = async (req, { enqueue }) => {
+  await enqueue({
+    topic: 'message.sent',
+    data: { text: req.body.text }
+  });
+  return { status: 200, body: { ok: true } };
+};
+
+module.exports = { config, handler };
+```
+
+```python Python
+# steps/send_message_step.py
+config = {
+    "name": "SendMessage",
+    "triggers": [
+        {
+            "type": "http",
+            "method": "POST",
+            "path": "/messages",
+        }
+    ],
+    "enqueues": ["message.sent"],
+}
+
+
+async def handler(req, ctx):
+    await ctx.enqueue({
+        "topic": "message.sent",
+        "data": {"text": req.body.get("text")},
+    })
+    return {"status": 200, "body": {"ok": True}}
+```
+
+</CodeGroup>
+
+Now the Queue Step that processes the message:
+
+<CodeGroup>
+
+```typescript TypeScript
+// steps/process-message.step.ts
+export const config = {
+  name: 'ProcessMessage',
+  triggers: [
+    {
+      type: 'queue',
+      topic: 'message.sent',
+    }
+  ],
+};
+
+export const handler = async (input, { logger }) => {
+  logger.info('Processing message', input);
+};
+```
+
+```javascript JavaScript
+// steps/process-message.step.js
+const config = {
+  name: 'ProcessMessage',
+  triggers: [
+    {
+      type: 'queue',
+      topic: 'message.sent',
+    }
+  ],
+};
+
+const handler = async (input, { logger }) => {
+  logger.info('Processing message', input);
+};
+
+module.exports = { config, handler };
+```
+
+```python Python
+# steps/process_message_step.py
+config = {
+    "name": "ProcessMessage",
+    "triggers": [
+        {
+            "type": "queue",
+            "topic": "message.sent",
+        }
+    ],
+}
+
+
+async def handler(input, ctx):
+    ctx.logger.info("Processing message", input)
+```
+
+</CodeGroup>
+
+<Card title="That's it!" icon="rocket">
+With just two files, you've built an **API endpoint**, a **queue**, and a **worker**. No extra frameworks required.
+</Card>
+
+## Triggers: How Steps Run
+
+Steps are triggered by various events. Here are the main trigger types:
+
+| Type | When it runs | Use Case |
+|------|--------------|----------|
+| **`http`** | HTTP Request | REST endpoints |
+| **`queue`** | Queue subscription | Background processing |
+| **`cron`** | Schedule | Recurring jobs |
+| **`state`** | State change | State management |
+| **`stream`** | Stream subscription | Real-time streaming |
+
+## Language Support
+
+Motia supports multiple languages, all working together seamlessly:
+
+| Language | Status |
+|----------|--------|
+| **JavaScript** | ✅ Stable |
+| **TypeScript** | ✅ Stable |
+| **Python** | ✅ Stable |
+| **Ruby** | 🚧 Beta |
+| **Go** | 🔄 Soon |
+
+## Architecture
+
+Motia consists of two main components:
+
+1. **Motia Framework** - Auto-discovers Steps and connects them to the iii engine
+2. **iii Engine** - A Rust-based runtime that handles HTTP, queues, cron, state, streams, and observability
+
+```mermaid
+graph LR
+    A[Your Steps] --> B[Motia Framework]
+    B --> C[iii Engine]
+    C --> D[HTTP Server]
+    C --> E[Queue System]
+    C --> F[Cron Scheduler]
+    C --> G[State Management]
+    C --> H[Streams]
+```
+
+<Note>
+The iii engine is automatically installed when you create a Motia project using the CLI.
+</Note>
+
+## Key Features
+
+<CardGroup cols={2}>
+  <Card title="Zero Configuration" icon="bolt">
+    Auto-discovery of Steps means no manual wiring or configuration files
+  </Card>
+  <Card title="Multi-Language" icon="globe">
+    Write Steps in TypeScript, JavaScript, or Python - all in the same project
+  </Card>
+  <Card title="Built-in Observability" icon="chart-line">
+    Structured logging and OpenTelemetry traces out of the box
+  </Card>
+  <Card title="Type Safe" icon="shield">
+    Full TypeScript support with Zod schemas and type inference
+  </Card>
+  <Card title="Real-time Streaming" icon="broadcast-tower">
+    WebSocket-based streaming with automatic state synchronization
+  </Card>
+  <Card title="Production Ready" icon="server">
+    Powers real production applications like ChessArena.ai
+  </Card>
+</CardGroup>
+
+## Real-World Examples
+
+Motia powers production applications:
+
+<Card title="ChessArena.ai" icon="chess" href="https://chessarena.ai">
+  A complete chess platform benchmarking LLM performance with real-time evaluation. Features authentication, multi-agent LLM evaluation, Python engine integration, real-time streaming, and live leaderboards.
+</Card>
+
+More examples:
+- **AI Research Agent** - Web research with iterative analysis
+- **Streaming Chatbot** - Real-time AI responses
+- **Gmail Automation** - Smart email processing
+- **GitHub PR Manager** - Automated PR workflows
+- **Finance Agent** - Real-time market analysis
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="Quickstart" icon="rocket" href="/quickstart">
+    Get a Motia app running in under 5 minutes
+  </Card>
+  <Card title="Installation" icon="download" href="/installation">
+    Install the Motia CLI and iii engine
+  </Card>
+  <Card title="Your First Step" icon="code" href="/your-first-step">
+    Learn how to create and understand Steps
+  </Card>
+  <Card title="Concepts" icon="book" href="/concepts/steps">
+    Deep dive into Motia concepts
+  </Card>
+</CardGroup>
+
+## Community & Support
+
+<CardGroup cols={3}>
+  <Card title="Discord" icon="discord" href="https://discord.gg/motia">
+    Join our community
+  </Card>
+  <Card title="GitHub" icon="github" href="https://github.com/MotiaDev/motia">
+    View source code
+  </Card>
+  <Card title="Documentation" icon="book" href="https://motia.dev/docs">
+    Full documentation
+  </Card>
+</CardGroup>

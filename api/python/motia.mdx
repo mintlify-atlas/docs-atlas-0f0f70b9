@@ -1,0 +1,175 @@
+---
+title: 'Motia'
+description: 'Core runtime class for Motia Python applications'
+---
+
+## Overview
+
+The `Motia` class is the centralized runtime manager for Motia applications. It manages steps, streams, and authentication handlers.
+
+## Class: Motia
+
+```python
+from motia import Motia
+
+motia = Motia()
+```
+
+### Constructor
+
+<ParamField path="__init__" type="() -> None">
+  Creates a new Motia runtime instance.
+</ParamField>
+
+### Methods
+
+#### add_stream
+
+```python
+def add_stream(
+    self,
+    config: StreamConfig,
+    file_path: str
+) -> Stream[Any]
+```
+
+Add a stream to the runtime.
+
+<ParamField path="config" type="StreamConfig" required>
+  Stream configuration object with name, schema, and lifecycle handlers.
+</ParamField>
+
+<ParamField path="file_path" type="str" required>
+  Path to the file where the stream is defined.
+</ParamField>
+
+<ResponseField name="return" type="Stream[Any]">
+  The created stream instance.
+</ResponseField>
+
+#### set_authenticate
+
+```python
+def set_authenticate(
+    self,
+    handler: Callable[..., Awaitable[StreamAuthResult | bool]]
+) -> None
+```
+
+Set the global stream authentication handler.
+
+<ParamField path="handler" type="Callable[[StreamAuthInput, FlowContext], Awaitable[StreamAuthResult | bool]]" required>
+  Async function that authenticates stream connections. Returns `StreamAuthResult` or a boolean.
+</ParamField>
+
+#### add_step
+
+```python
+def add_step(
+    self,
+    config: StepDefinition | StepConfig | dict[str, Any],
+    step_path: str,
+    handler: Callable[..., Awaitable[Any]] | None = None,
+    file_path: str | None = None
+) -> None
+```
+
+Add a step to the runtime and register with III engine.
+
+<ParamField path="config" type="StepDefinition | StepConfig | dict" required>
+  Step configuration. Can be a `StepDefinition` (from `step()` or `multi_trigger_step()`), a `StepConfig` object, or a dictionary.
+</ParamField>
+
+<ParamField path="step_path" type="str" required>
+  Identifier path for the step.
+</ParamField>
+
+<ParamField path="handler" type="Callable[..., Awaitable[Any]] | None">
+  Optional async handler function. Required if config is not a `StepDefinition`.
+</ParamField>
+
+<ParamField path="file_path" type="str | None">
+  Optional file path where the step is defined. Defaults to `step_path`.
+</ParamField>
+
+<Note>
+  The handler is automatically extracted from `StepDefinition`. For `StepConfig` or dict configs, you must provide the handler argument.
+</Note>
+
+#### initialize
+
+```python
+async def initialize(self) -> None
+```
+
+Initialize the runtime and register bridge functions. This method:
+- Registers the global authentication handler (if set)
+- Sets up stream join/leave handlers
+- Registers step endpoints with the III engine
+
+<ResponseField name="return" type="None">
+  Returns nothing. Must be called before the runtime can process events.
+</ResponseField>
+
+### Properties
+
+<ResponseField name="streams" type="dict[str, Stream[Any]]">
+  Dictionary of registered streams, keyed by stream name.
+</ResponseField>
+
+## Usage Examples
+
+### Basic Setup
+
+```python
+from motia import Motia, step, StepConfig
+from motia.triggers import http
+
+motia = Motia()
+
+# Define a step
+my_step = step(
+    StepConfig(
+        name="my-step",
+        triggers=[http("GET", "/hello")]
+    ),
+    handler=async def handle(req, ctx):
+        return {"status": 200, "body": {"message": "Hello"}}
+)
+
+# Register the step
+motia.add_step(my_step, "my-step")
+
+# Initialize
+await motia.initialize()
+```
+
+### With Streams
+
+```python
+from motia import Motia
+from motia.types_stream import StreamConfig
+
+motia = Motia()
+
+# Add a stream
+stream_config = StreamConfig(name="chat", description="Chat stream")
+chat_stream = motia.add_stream(stream_config, "streams.py")
+
+# Set authentication
+async def authenticate(input_data, ctx):
+    token = input_data.headers.get("authorization")
+    if token == "valid-token":
+        return {"authorized": True, "context": {"user_id": "123"}}
+    return {"authorized": False}
+
+motia.set_authenticate(authenticate)
+
+await motia.initialize()
+```
+
+## Related
+
+- [Step](/api/python/step) - Creating step definitions
+- [Context](/api/python/context) - Flow context for handlers
+- [Triggers](/api/python/triggers) - Trigger configuration

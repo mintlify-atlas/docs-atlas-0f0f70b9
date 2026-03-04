@@ -1,0 +1,766 @@
+---
+title: Node.js SDK
+description: TypeScript/JavaScript SDK for the III Engine with full async support and OpenTelemetry integration
+---
+
+## Installation
+
+```bash
+npm install iii-sdk
+```
+
+## Quick Start
+
+```typescript
+import { init } from 'iii-sdk'
+
+const iii = init('ws://localhost:49134')
+
+iii.registerFunction({ id: 'myFunction' }, (req) => {
+  return { status_code: 200, body: { message: 'Hello, world!' } }
+})
+
+iii.registerTrigger({
+  type: 'http',
+  function_id: 'myFunction',
+  config: { api_path: '/hello', http_method: 'POST' },
+})
+
+const result = await iii.call('myFunction', { param: 'value' })
+```
+
+## Initialization
+
+### init()
+
+Initialize the III SDK and connect to the engine.
+
+<ParamField path="address" type="string" required>
+  WebSocket address of the III Engine (e.g., `ws://localhost:49134`)
+</ParamField>
+
+<ParamField path="options" type="InitOptions">
+  Optional configuration options
+
+  <Expandable title="properties">
+    <ParamField path="workerName" type="string">
+      Custom worker name (defaults to `hostname:pid`)
+    </ParamField>
+
+    <ParamField path="enableMetricsReporting" type="boolean" default="true">
+      Enable automatic metrics reporting to the engine
+    </ParamField>
+
+    <ParamField path="invocationTimeoutMs" type="number" default="30000">
+      Default timeout for function invocations in milliseconds
+    </ParamField>
+
+    <ParamField path="reconnectionConfig" type="ReconnectionConfig">
+      WebSocket reconnection behavior configuration
+
+      <Expandable title="properties">
+        <ParamField path="initialDelayMs" type="number" default="1000">
+          Initial delay before first reconnection attempt
+        </ParamField>
+
+        <ParamField path="maxDelayMs" type="number" default="30000">
+          Maximum delay between reconnection attempts
+        </ParamField>
+
+        <ParamField path="backoffMultiplier" type="number" default="2.0">
+          Exponential backoff multiplier
+        </ParamField>
+
+        <ParamField path="jitterFactor" type="number" default="0.3">
+          Random jitter factor (0-1)
+        </ParamField>
+
+        <ParamField path="maxRetries" type="number" default="-1">
+          Maximum retry attempts (-1 for infinite)
+        </ParamField>
+      </Expandable>
+    </ParamField>
+
+    <ParamField path="otel" type="OtelConfig">
+      OpenTelemetry configuration (enabled by default)
+
+      <Expandable title="properties">
+        <ParamField path="enabled" type="boolean" default="true">
+          Enable OpenTelemetry (can also set via `OTEL_ENABLED` env var)
+        </ParamField>
+
+        <ParamField path="serviceName" type="string">
+          Service name for telemetry (defaults to worker name)
+        </ParamField>
+
+        <ParamField path="metricsEnabled" type="boolean" default="true">
+          Enable metrics collection
+        </ParamField>
+
+        <ParamField path="tracesEnabled" type="boolean" default="true">
+          Enable trace collection
+        </ParamField>
+
+        <ParamField path="logsEnabled" type="boolean" default="true">
+          Enable log collection
+        </ParamField>
+      </Expandable>
+    </ParamField>
+
+    <ParamField path="telemetry" type="TelemetryOptions">
+      Additional telemetry metadata
+
+      <Expandable title="properties">
+        <ParamField path="language" type="string">
+          User's language/locale
+        </ParamField>
+
+        <ParamField path="project_name" type="string">
+          Project name for analytics
+        </ParamField>
+
+        <ParamField path="framework" type="string">
+          Framework name (e.g., "express", "fastify")
+        </ParamField>
+
+        <ParamField path="amplitude_api_key" type="string">
+          Amplitude API key for analytics
+        </ParamField>
+      </Expandable>
+    </ParamField>
+  </Expandable>
+</ParamField>
+
+```typescript
+import { init } from 'iii-sdk'
+
+const iii = init('ws://localhost:49134', {
+  workerName: 'my-worker',
+  invocationTimeoutMs: 60000,
+  reconnectionConfig: {
+    maxRetries: 10,
+    initialDelayMs: 2000,
+  },
+  otel: {
+    enabled: true,
+    serviceName: 'my-service',
+  },
+})
+```
+
+## Function Registration
+
+### registerFunction()
+
+Register a function that can be invoked by other services or triggers.
+
+<ParamField path="message" type="object" required>
+  Function registration metadata
+
+  <Expandable title="properties">
+    <ParamField path="id" type="string" required>
+      Unique function identifier (use `::` for namespacing, e.g., `external::my_lambda`)
+    </ParamField>
+
+    <ParamField path="description" type="string">
+      Human-readable function description
+    </ParamField>
+
+    <ParamField path="request_format" type="object">
+      JSON schema for request validation
+    </ParamField>
+
+    <ParamField path="response_format" type="object">
+      JSON schema for response validation
+    </ParamField>
+
+    <ParamField path="metadata" type="object">
+      Additional metadata for the function
+    </ParamField>
+  </Expandable>
+</ParamField>
+
+<ParamField path="handler" type="function | HttpInvocationConfig" required>
+  Function handler (local function) or HTTP invocation config (external HTTP endpoint)
+
+  **Local Handler:**
+  ```typescript
+  (data: TInput) => Promise<TOutput>
+  ```
+
+  **HTTP Invocation Config:**
+  <Expandable title="properties">
+    <ParamField path="url" type="string" required>
+      HTTP endpoint URL
+    </ParamField>
+
+    <ParamField path="method" type="string" default="POST">
+      HTTP method (GET, POST, PUT, PATCH, DELETE)
+    </ParamField>
+
+    <ParamField path="timeout_ms" type="number">
+      Request timeout in milliseconds
+    </ParamField>
+
+    <ParamField path="headers" type="object">
+      Custom HTTP headers
+    </ParamField>
+
+    <ParamField path="auth" type="object">
+      Authentication configuration (HMAC, Bearer, or API Key)
+    </ParamField>
+  </Expandable>
+</ParamField>
+
+<ResponseField name="return" type="FunctionRef">
+  Function reference with `id` and `unregister()` method
+</ResponseField>
+
+```typescript
+// Local handler
+const ref = iii.registerFunction({ id: 'myFunction' }, async (req) => {
+  return { status_code: 200, body: { message: 'Hello, world!' } }
+})
+
+// HTTP invocation (external endpoint)
+iii.registerFunction(
+  { id: 'external::lambda' },
+  {
+    url: 'https://my-lambda.example.com/invoke',
+    method: 'POST',
+    timeout_ms: 10000,
+    headers: { 'X-Custom-Header': 'value' },
+    auth: { type: 'bearer', token_key: 'MY_TOKEN_ENV_VAR' },
+  }
+)
+
+// Unregister later
+ref.unregister()
+```
+
+## Function Invocation
+
+### call()
+
+Invoke a function synchronously and wait for the result.
+
+<ParamField path="function_id" type="string" required>
+  ID of the function to invoke
+</ParamField>
+
+<ParamField path="data" type="any" required>
+  Input data to pass to the function
+</ParamField>
+
+<ParamField path="timeoutMs" type="number">
+  Override the default invocation timeout
+</ParamField>
+
+<ResponseField name="return" type="Promise<TOutput>">
+  Promise that resolves with the function result
+</ResponseField>
+
+```typescript
+const result = await iii.call('myFunction', { param: 'value' })
+console.log(result)
+
+// With custom timeout
+const result = await iii.call('slowFunction', { data: 'x' }, 60000)
+```
+
+### callVoid()
+
+Invoke a function asynchronously without waiting for a result (fire-and-forget).
+
+<ParamField path="function_id" type="string" required>
+  ID of the function to invoke
+</ParamField>
+
+<ParamField path="data" type="any" required>
+  Input data to pass to the function
+</ParamField>
+
+```typescript
+iii.callVoid('myFunction', { param: 'value' })
+// Function is invoked in the background, no result is returned
+```
+
+### trigger()
+
+Alias for `call()`. Invokes a function synchronously.
+
+```typescript
+const result = await iii.trigger('myFunction', { param: 'value' })
+```
+
+### triggerVoid()
+
+Alias for `callVoid()`. Invokes a function asynchronously.
+
+```typescript
+iii.triggerVoid('myFunction', { param: 'value' })
+```
+
+## Trigger Management
+
+### registerTrigger()
+
+Register a trigger to automatically invoke a function based on events.
+
+<ParamField path="trigger" type="object" required>
+  <Expandable title="properties">
+    <ParamField path="type" type="string" required>
+      Trigger type (e.g., `http`, `schedule`, custom types)
+    </ParamField>
+
+    <ParamField path="function_id" type="string" required>
+      ID of the function to invoke when triggered
+    </ParamField>
+
+    <ParamField path="config" type="object" required>
+      Trigger-specific configuration (depends on trigger type)
+    </ParamField>
+  </Expandable>
+</ParamField>
+
+<ResponseField name="return" type="Trigger">
+  Trigger object with `unregister()` method
+</ResponseField>
+
+```typescript
+// HTTP trigger
+const trigger = iii.registerTrigger({
+  type: 'http',
+  function_id: 'myFunction',
+  config: {
+    api_path: '/hello',
+    http_method: 'POST',
+  },
+})
+
+// Unregister later
+trigger.unregister()
+```
+
+### registerTriggerType()
+
+Register a custom trigger type with custom logic.
+
+<ParamField path="triggerType" type="object" required>
+  <Expandable title="properties">
+    <ParamField path="id" type="string" required>
+      Unique trigger type identifier
+    </ParamField>
+
+    <ParamField path="description" type="string" required>
+      Human-readable description
+    </ParamField>
+  </Expandable>
+</ParamField>
+
+<ParamField path="handler" type="TriggerHandler" required>
+  Trigger type handler with `registerTrigger` and `unregisterTrigger` methods
+</ParamField>
+
+```typescript
+iii.registerTriggerType(
+  {
+    id: 'myTriggerType',
+    description: 'My custom trigger type',
+  },
+  {
+    registerTrigger: async (config) => {
+      // Setup logic when a trigger of this type is registered
+      console.log('Trigger registered:', config)
+    },
+    unregisterTrigger: async (config) => {
+      // Cleanup logic when a trigger is unregistered
+      console.log('Trigger unregistered:', config)
+    },
+  }
+)
+```
+
+### unregisterTriggerType()
+
+Unregister a custom trigger type.
+
+<ParamField path="triggerType" type="object" required>
+  <ParamField path="id" type="string" required>
+    Trigger type ID to unregister
+  </ParamField>
+</ParamField>
+
+```typescript
+iii.unregisterTriggerType({ id: 'myTriggerType' })
+```
+
+## Service Registration
+
+### registerService()
+
+Register a service for grouping related functions.
+
+<ParamField path="message" type="object" required>
+  <Expandable title="properties">
+    <ParamField path="id" type="string" required>
+      Service identifier
+    </ParamField>
+
+    <ParamField path="description" type="string">
+      Service description
+    </ParamField>
+
+    <ParamField path="parent_service_id" type="string">
+      Parent service ID for hierarchical organization
+    </ParamField>
+  </Expandable>
+</ParamField>
+
+```typescript
+iii.registerService({
+  id: 'my-service',
+  description: 'My service description',
+})
+```
+
+## Engine Functions
+
+### listFunctions()
+
+List all registered functions in the engine.
+
+<ResponseField name="return" type="Promise<FunctionInfo[]>">
+  Array of function information objects
+</ResponseField>
+
+```typescript
+const functions = await iii.listFunctions()
+functions.forEach((fn) => {
+  console.log(fn.function_id, fn.description)
+})
+```
+
+### listWorkers()
+
+List all connected workers in the engine.
+
+<ResponseField name="return" type="Promise<WorkerInfo[]>">
+  Array of worker information objects
+</ResponseField>
+
+```typescript
+const workers = await iii.listWorkers()
+workers.forEach((worker) => {
+  console.log(worker.name, worker.status, worker.function_count)
+})
+```
+
+## Channels
+
+### createChannel()
+
+Create a streaming channel pair for worker-to-worker data transfer.
+
+<ParamField path="bufferSize" type="number" default="64">
+  Optional buffer size for the channel
+</ParamField>
+
+<ResponseField name="return" type="Promise<Channel>">
+  Channel object with `writer`, `reader`, `writerRef`, and `readerRef`
+</ResponseField>
+
+```typescript
+const channel = await iii.createChannel(128)
+
+// Write data
+await channel.writer.write({ data: 'hello' })
+await channel.writer.close()
+
+// Read data
+for await (const item of channel.reader) {
+  console.log(item)
+}
+
+// Pass channel refs to other functions
+await iii.call('processData', {
+  input: channel.readerRef,
+  output: channel.writerRef,
+})
+```
+
+## Event Listeners
+
+### onFunctionsAvailable()
+
+Subscribe to function availability events.
+
+<ParamField path="callback" type="function" required>
+  Callback invoked when functions are registered/unregistered
+  ```typescript
+  (functions: FunctionInfo[]) => void
+  ```
+</ParamField>
+
+<ResponseField name="return" type="function">
+  Unsubscribe function
+</ResponseField>
+
+```typescript
+const unsubscribe = iii.onFunctionsAvailable((functions) => {
+  console.log('Available functions:', functions.map((f) => f.function_id))
+})
+
+// Unsubscribe later
+unsubscribe()
+```
+
+### onLog()
+
+Subscribe to OpenTelemetry log events from the engine.
+
+<ParamField path="callback" type="function" required>
+  Callback invoked when log events are received
+  ```typescript
+  (log: OtelLogEvent) => void
+  ```
+</ParamField>
+
+<ParamField path="config" type="LogConfig">
+  Optional log filtering configuration
+
+  <Expandable title="properties">
+    <ParamField path="level" type="string" default="all">
+      Minimum severity level: `trace`, `debug`, `info`, `warn`, `error`, `fatal`, `all`
+    </ParamField>
+  </Expandable>
+</ParamField>
+
+<ResponseField name="return" type="function">
+  Unsubscribe function
+</ResponseField>
+
+```typescript
+const unsubscribe = iii.onLog(
+  (log) => {
+    console.log(`[${log.severity_text}] ${log.body}`, log.attributes)
+  },
+  { level: 'warn' } // Only receive warnings and errors
+)
+
+// Unsubscribe later
+unsubscribe()
+```
+
+### onConnectionStateChange()
+
+Monitor WebSocket connection state changes.
+
+<ParamField path="callback" type="function" required>
+  Callback invoked when connection state changes
+  ```typescript
+  (state: 'disconnected' | 'connecting' | 'connected' | 'reconnecting' | 'failed') => void
+  ```
+</ParamField>
+
+<ResponseField name="return" type="function">
+  Unsubscribe function
+</ResponseField>
+
+```typescript
+const unsubscribe = iii.onConnectionStateChange((state) => {
+  console.log('Connection state:', state)
+})
+
+// Unsubscribe later
+unsubscribe()
+```
+
+### getConnectionState()
+
+Get the current connection state.
+
+<ResponseField name="return" type="string">
+  Current state: `disconnected`, `connecting`, `connected`, `reconnecting`, or `failed`
+</ResponseField>
+
+```typescript
+const state = iii.getConnectionState()
+console.log('Current state:', state)
+```
+
+## Context & Logging
+
+### getContext()
+
+Get the current execution context (available within function handlers).
+
+<ResponseField name="return" type="Context">
+  Context object with `logger` and optionally `trace` (OpenTelemetry span)
+</ResponseField>
+
+```typescript
+import { getContext } from 'iii-sdk'
+
+iii.registerFunction({ id: 'myFunction' }, async (req) => {
+  const { logger, trace } = getContext()
+  
+  logger.info('Processing request', { input: req })
+  logger.warn('Something might be wrong')
+  logger.error('An error occurred', { error: 'details' })
+  
+  if (trace) {
+    trace.setAttribute('custom.attribute', 'value')
+  }
+  
+  return { result: 'success' }
+})
+```
+
+### withContext()
+
+Run a function with a custom context.
+
+<ParamField path="fn" type="function" required>
+  Function to execute
+</ParamField>
+
+<ParamField path="context" type="Context" required>
+  Context to use during execution
+</ParamField>
+
+```typescript
+import { withContext, Logger } from 'iii-sdk'
+
+const logger = new Logger('trace-id', 'my-function')
+const ctx = { logger }
+
+await withContext(async () => {
+  const { logger } = getContext()
+  logger.info('Running with custom context')
+}, ctx)
+```
+
+## Lifecycle
+
+### shutdown()
+
+Gracefully shut down the SDK, cleaning up all resources.
+
+<ResponseField name="return" type="Promise<void>">
+  Promise that resolves when shutdown is complete
+</ResponseField>
+
+```typescript
+await iii.shutdown()
+```
+
+## Types
+
+### FunctionInfo
+
+```typescript
+type FunctionInfo = {
+  function_id: string
+  description?: string
+  request_format?: object
+  response_format?: object
+  metadata?: Record<string, unknown>
+}
+```
+
+### WorkerInfo
+
+```typescript
+type WorkerInfo = {
+  id: string
+  name?: string
+  runtime?: string
+  version?: string
+  os?: string
+  ip_address?: string
+  status: 'connected' | 'available' | 'busy' | 'disconnected'
+  connected_at_ms: number
+  function_count: number
+  functions: string[]
+  active_invocations: number
+}
+```
+
+### ApiRequest / ApiResponse
+
+```typescript
+type ApiRequest<TBody = unknown> = {
+  path_params: Record<string, string>
+  query_params: Record<string, string | string[]>
+  body: TBody
+  headers: Record<string, string | string[]>
+  method: string
+  request_body: ChannelReader
+}
+
+type ApiResponse<TStatus = number, TBody = any> = {
+  status_code: TStatus
+  headers?: Record<string, string>
+  body?: TBody
+}
+```
+
+## Examples
+
+### Basic HTTP API
+
+```typescript
+import { init } from 'iii-sdk'
+
+const iii = init('ws://localhost:49134')
+
+iii.registerFunction({ id: 'api.hello' }, async (req) => {
+  return {
+    status_code: 200,
+    body: { message: 'Hello, world!' },
+  }
+})
+
+iii.registerTrigger({
+  type: 'http',
+  function_id: 'api.hello',
+  config: { api_path: '/hello', http_method: 'GET' },
+})
+```
+
+### Calling Other Functions
+
+```typescript
+iii.registerFunction({ id: 'processOrder' }, async (order) => {
+  // Call payment service
+  const payment = await iii.call('payment.charge', {
+    amount: order.total,
+    customer: order.customerId,
+  })
+  
+  // Notify warehouse asynchronously
+  iii.callVoid('warehouse.ship', { orderId: order.id })
+  
+  return { success: true, paymentId: payment.id }
+})
+```
+
+### Streaming Data with Channels
+
+```typescript
+iii.registerFunction({ id: 'processStream' }, async (req) => {
+  const channel = await iii.createChannel()
+  
+  // Process in background
+  iii.callVoid('processData', { input: channel.readerRef })
+  
+  // Write data
+  for (let i = 0; i < 100; i++) {
+    await channel.writer.write({ value: i })
+  }
+  await channel.writer.close()
+  
+  return { status: 'processing' }
+})
+```

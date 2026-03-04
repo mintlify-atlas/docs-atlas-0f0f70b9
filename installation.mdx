@@ -1,0 +1,535 @@
+---
+title: Installation
+description: Install Motia CLI and iii engine on macOS, Linux, or Windows. Includes package manager installation, CLI setup, and environment configuration.
+---
+
+This guide covers installing the Motia CLI and iii engine, the two core components needed to build Motia applications.
+
+## Overview
+
+Motia consists of:
+
+1. **Motia CLI** - Project scaffolding and development tools
+2. **iii Engine** - Rust-based runtime for HTTP, queues, cron, streams, and observability
+
+The CLI automatically installs the iii engine when you create your first project, but you can also install them separately.
+
+## System Requirements
+
+<CardGroup cols={2}>
+  <Card title="Required" icon="check">
+    - **Node.js 18+** (for TypeScript/JavaScript)
+    - **macOS, Linux, or WSL2** (Windows via WSL)
+    - **curl** or **Homebrew**
+  </Card>
+  <Card title="Optional" icon="star">
+    - **Python 3.10+** (for Python Steps)
+    - **Redis 6+** (for queues and streams)
+    - **Docker** (for containerized deployments)
+  </Card>
+</CardGroup>
+
+## Installing Motia CLI
+
+### Option 1: Homebrew (Recommended for macOS)
+
+<Steps>
+  <Step title="Add Motia tap">
+    ```bash
+    brew tap MotiaDev/tap
+    ```
+  </Step>
+  
+  <Step title="Install CLI">
+    ```bash
+    brew install motia-cli
+    ```
+  </Step>
+  
+  <Step title="Verify installation">
+    ```bash
+    motia-cli --version
+    ```
+  </Step>
+</Steps>
+
+### Option 2: Shell Script (Linux/macOS/WSL)
+
+The shell script automatically detects your platform and installs the CLI:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/MotiaDev/motia-cli/main/install.sh | sh
+```
+
+<Note>
+The installer places the CLI in `/usr/local/bin` by default. You may need `sudo` permissions.
+</Note>
+
+### Option 3: Manual Download
+
+Download the latest release for your platform:
+
+<Tabs>
+  <Tab title="macOS (ARM)">
+    ```bash
+    curl -L https://github.com/MotiaDev/motia-cli/releases/latest/download/motia-cli-macos-arm64 -o motia-cli
+    chmod +x motia-cli
+    sudo mv motia-cli /usr/local/bin/
+    ```
+  </Tab>
+  <Tab title="macOS (Intel)">
+    ```bash
+    curl -L https://github.com/MotiaDev/motia-cli/releases/latest/download/motia-cli-macos-x64 -o motia-cli
+    chmod +x motia-cli
+    sudo mv motia-cli /usr/local/bin/
+    ```
+  </Tab>
+  <Tab title="Linux (x64)">
+    ```bash
+    curl -L https://github.com/MotiaDev/motia-cli/releases/latest/download/motia-cli-linux-x64 -o motia-cli
+    chmod +x motia-cli
+    sudo mv motia-cli /usr/local/bin/
+    ```
+  </Tab>
+</Tabs>
+
+## Installing iii Engine
+
+The iii engine is automatically installed when you run `motia-cli create`, but you can also install it separately:
+
+### Automatic Installation (Recommended)
+
+The iii engine will be installed automatically when you create your first project:
+
+```bash
+motia-cli create my-app
+# iii engine automatically installed during setup
+```
+
+### Manual Installation
+
+If you need to install the iii engine separately:
+
+```bash
+curl -fsSL https://install.iii.dev/iii/main/install.sh | sh
+```
+
+<Tabs>
+  <Tab title="Custom Install Directory">
+    ```bash
+    curl -fsSL https://install.iii.dev/iii/main/install.sh | BIN_DIR=$HOME/.local/bin sh
+    ```
+  </Tab>
+  <Tab title="Specific Version">
+    ```bash
+    curl -fsSL https://install.iii.dev/iii/main/install.sh | sh -s -- v0.6.3
+    ```
+  </Tab>
+</Tabs>
+
+### Verify iii Engine Installation
+
+```bash
+command -v iii && iii --version
+```
+
+Expected output:
+```
+/usr/local/bin/iii
+iii v0.6.3
+```
+
+## Installing Motia Packages
+
+Depending on your language choice, install the appropriate Motia package:
+
+<Tabs>
+  <Tab title="TypeScript/JavaScript">
+    <CodeGroup>
+    ```bash npm
+    npm install motia
+    ```
+    
+    ```bash yarn
+    yarn add motia
+    ```
+    
+    ```bash pnpm
+    pnpm add motia
+    ```
+    
+    ```bash bun
+    bun add motia
+    ```
+    </CodeGroup>
+    
+    The package includes:
+    - Type definitions for Steps
+    - iii-sdk for engine communication
+    - Build tools and CLI
+  </Tab>
+  
+  <Tab title="Python">
+    ```bash pip
+    pip install motia
+    ```
+    
+    Or with optional OpenTelemetry support:
+    ```bash
+    pip install motia[otel]
+    ```
+    
+    For development:
+    ```bash
+    pip install motia[dev]
+    ```
+  </Tab>
+</Tabs>
+
+## Installing Redis (Optional)
+
+Redis is required for queue and stream features. If you don't need these features, you can skip this step.
+
+<Tabs>
+  <Tab title="Docker (Recommended)">
+    ```bash
+    docker run -d -p 6379:6379 --name motia-redis redis:latest
+    ```
+  </Tab>
+  
+  <Tab title="Homebrew (macOS)">
+    ```bash
+    brew install redis
+    brew services start redis
+    ```
+  </Tab>
+  
+  <Tab title="apt (Ubuntu/Debian)">
+    ```bash
+    sudo apt update
+    sudo apt install redis-server
+    sudo systemctl start redis-server
+    ```
+  </Tab>
+  
+  <Tab title="Cloud Hosted">
+    Use a managed Redis service:
+    - [Redis Cloud](https://redis.com/redis-enterprise-cloud/)
+    - [AWS ElastiCache](https://aws.amazon.com/elasticache/)
+    - [Upstash](https://upstash.com/)
+    
+    Update your `iii-config.yaml` with the connection URL.
+  </Tab>
+</Tabs>
+
+### Verify Redis Connection
+
+```bash
+redis-cli ping
+```
+
+Expected output: `PONG`
+
+## Creating Your First Project
+
+Now that everything is installed, create your first Motia project:
+
+```bash
+motia-cli create my-first-app
+```
+
+The CLI will prompt you to:
+
+<Steps>
+  <Step title="Choose a language">
+    Select TypeScript, JavaScript, or Python
+  </Step>
+  
+  <Step title="Pick a template">
+    Options:
+    - **Basic** - Minimal starter with one Step
+    - **Todo App** - Complete CRUD example
+    - **Custom** - Empty project
+  </Step>
+  
+  <Step title="Install dependencies">
+    The CLI automatically installs package dependencies
+  </Step>
+</Steps>
+
+## Project Structure
+
+After creation, your project will have this structure:
+
+```
+my-first-app/
+├── steps/                    # Your Step files
+│   ├── hello-api.step.ts    # Example HTTP Step
+│   └── process-hello.step.ts # Example Queue Step
+├── iii-config.yaml          # iii engine configuration
+├── package.json             # Dependencies (Node.js)
+├── tsconfig.json            # TypeScript config (if using TS)
+├── .env                     # Environment variables
+├── .gitignore
+└── README.md
+```
+
+For Python projects:
+```
+my-first-app/
+├── steps/
+│   └── hello_api_step.py
+├── iii-config.yaml
+├── pyproject.toml          # Python dependencies
+├── .env
+└── README.md
+```
+
+## Configuration Files
+
+### iii-config.yaml
+
+The `iii-config.yaml` file configures the iii engine:
+
+```yaml iii-config.yaml
+modules:
+  # HTTP API module
+  - class: modules::api::RestApiModule
+    config:
+      host: 127.0.0.1
+      port: 3111
+  
+  # Queue module (requires Redis)
+  - class: modules::queue::QueueModule
+    config:
+      redis_url: ${REDIS_URL:redis://localhost:6379}
+  
+  # Cron scheduler
+  - class: modules::cron::CronModule
+    config:
+      redis_url: ${REDIS_URL:redis://localhost:6379}
+  
+  # Real-time streams (requires Redis)
+  - class: modules::stream::StreamModule
+    config:
+      redis_url: ${REDIS_URL:redis://localhost:6379}
+      port: 3112
+  
+  # Observability (logging, traces, metrics)
+  - class: modules::observability::OtelModule
+    config:
+      enabled: true
+      level: info
+      format: default
+```
+
+<Note>
+Environment variables use the syntax `${VAR_NAME:default_value}`. Set `REDIS_URL` in your `.env` file to override defaults.
+</Note>
+
+### Environment Variables
+
+Create a `.env` file for local development:
+
+```bash .env
+# Redis connection
+REDIS_URL=redis://localhost:6379
+
+# Application settings
+NODE_ENV=development
+LOG_LEVEL=info
+
+# Custom environment variables
+GREETING_PREFIX=Hello
+```
+
+## Running Your Project
+
+<Steps>
+  <Step title="Navigate to project directory">
+    ```bash
+    cd my-first-app
+    ```
+  </Step>
+  
+  <Step title="Start the iii engine">
+    ```bash
+    iii -c iii-config.yaml
+    ```
+  </Step>
+  
+  <Step title="Access your app">
+    - **HTTP API**: http://localhost:3111
+    - **Stream API**: http://localhost:3112
+    - **iii Console**: http://localhost:3112/console
+    - **Metrics**: http://localhost:9464/metrics
+  </Step>
+</Steps>
+
+## Docker Installation (Production)
+
+For production deployments, use Docker:
+
+### docker-compose.yml
+
+```yaml docker-compose.yml
+version: '3.8'
+
+services:
+  iii:
+    image: iiidev/iii:latest
+    ports:
+      - '3111:3111'  # HTTP API
+      - '49134:49134'  # WebSocket
+      - '3112:3112'  # Stream API
+      - '9464:9464'  # Metrics
+    volumes:
+      - ./iii-config.yaml:/app/config.yaml:ro
+    environment:
+      - REDIS_URL=redis://redis:6379
+    depends_on:
+      - redis
+  
+  redis:
+    image: redis:7-alpine
+    ports:
+      - '6379:6379'
+    volumes:
+      - redis-data:/data
+
+volumes:
+  redis-data:
+```
+
+Start the stack:
+
+```bash
+docker compose up -d
+```
+
+## Updating Motia
+
+<Tabs>
+  <Tab title="Motia CLI">
+    ### Homebrew
+    ```bash
+    brew upgrade motia-cli
+    ```
+    
+    ### Shell Script
+    ```bash
+    curl -fsSL https://raw.githubusercontent.com/MotiaDev/motia-cli/main/install.sh | sh
+    ```
+  </Tab>
+  
+  <Tab title="iii Engine">
+    ```bash
+    curl -fsSL https://install.iii.dev/iii/main/install.sh | sh
+    ```
+  </Tab>
+  
+  <Tab title="Motia Package">
+    ### Node.js
+    ```bash
+    npm update motia
+    ```
+    
+    ### Python
+    ```bash
+    pip install --upgrade motia
+    ```
+  </Tab>
+</Tabs>
+
+## Troubleshooting
+
+<AccordionGroup>
+  <Accordion title="CLI command not found">
+    Ensure `/usr/local/bin` is in your PATH:
+    ```bash
+    echo 'export PATH="/usr/local/bin:$PATH"' >> ~/.bashrc
+    source ~/.bashrc
+    ```
+    
+    Or for zsh:
+    ```bash
+    echo 'export PATH="/usr/local/bin:$PATH"' >> ~/.zshrc
+    source ~/.zshrc
+    ```
+  </Accordion>
+  
+  <Accordion title="Permission denied during installation">
+    You may need sudo permissions:
+    ```bash
+    curl -fsSL https://raw.githubusercontent.com/MotiaDev/motia-cli/main/install.sh | sudo sh
+    ```
+  </Accordion>
+  
+  <Accordion title="iii engine fails to start">
+    Check if ports are available:
+    ```bash
+    lsof -i :3111  # HTTP port
+    lsof -i :49134  # WebSocket port
+    ```
+    
+    Kill conflicting processes or change ports in `iii-config.yaml`.
+  </Accordion>
+  
+  <Accordion title="Redis connection failed">
+    Verify Redis is running:
+    ```bash
+    redis-cli ping
+    ```
+    
+    If not using Redis, disable queue/stream modules in `iii-config.yaml`.
+  </Accordion>
+  
+  <Accordion title="Python import errors">
+    Ensure you're using Python 3.10+:
+    ```bash
+    python --version
+    ```
+    
+    Reinstall Motia in a virtual environment:
+    ```bash
+    python -m venv venv
+    source venv/bin/activate
+    pip install motia
+    ```
+  </Accordion>
+</AccordionGroup>
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="Quickstart" icon="rocket" href="/quickstart">
+    Build your first Motia app in 5 minutes
+  </Card>
+  <Card title="Your First Step" icon="code" href="/your-first-step">
+    Learn how to create Steps
+  </Card>
+  <Card title="Configuration" icon="gear" href="/deployment/configuration">
+    Configure iii engine and modules
+  </Card>
+  <Card title="Examples" icon="book" href="https://github.com/MotiaDev/motia-examples">
+    View 20+ production examples
+  </Card>
+</CardGroup>
+
+## Uninstalling
+
+<Tabs>
+  <Tab title="Homebrew">
+    ```bash
+    brew uninstall motia-cli
+    brew untap MotiaDev/tap
+    ```
+  </Tab>
+  
+  <Tab title="Manual">
+    ```bash
+    sudo rm /usr/local/bin/motia-cli
+    sudo rm /usr/local/bin/iii
+    ```
+  </Tab>
+</Tabs>

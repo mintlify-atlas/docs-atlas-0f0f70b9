@@ -1,0 +1,945 @@
+---
+title: Your First Step
+description: A detailed tutorial on creating and understanding Steps in Motia. Learn the anatomy of a Step, trigger types, context API, and build a complete example.
+---
+
+This tutorial walks you through creating and understanding Steps - the core primitive of Motia. By the end, you'll understand how to build HTTP endpoints, queue processors, cron jobs, and more using the same pattern.
+
+## What is a Step?
+
+A Step is a file with two exports:
+1. **`config`** - Defines the Step's name, triggers, and behavior
+2. **`handler`** - The function that executes when the Step is triggered
+
+Motia automatically discovers Steps in your `steps/` directory and connects them to the iii engine.
+
+<Note>
+Steps must have the `.step.ts`, `.step.js`, or `_step.py` suffix to be auto-discovered.
+</Note>
+
+## Step Anatomy
+
+Let's break down a simple Step:
+
+<CodeGroup>
+
+```typescript TypeScript
+// steps/greet.step.ts
+import type { Handlers, StepConfig } from 'motia'
+import { z } from 'zod'
+
+// 1. Configuration
+export const config = {
+  name: 'GreetUser',
+  description: 'Greets a user and stores the greeting',
+  triggers: [
+    {
+      type: 'http',
+      method: 'GET',
+      path: '/greet',
+      responseSchema: {
+        200: z.object({
+          message: z.string(),
+          timestamp: z.string(),
+        }),
+      },
+    },
+  ],
+  enqueues: ['greeting.created'],
+} as const satisfies StepConfig
+
+// 2. Handler
+export const handler: Handlers<typeof config> = async (
+  request,
+  { logger, enqueue, state }
+) => {
+  // Extract query parameter
+  const name = request.query?.name || 'World'
+  
+  // Log the action
+  logger.info('Greeting user', { name })
+  
+  // Create greeting
+  const greeting = {
+    message: `Hello, ${name}!`,
+    timestamp: new Date().toISOString(),
+  }
+  
+  // Store in state
+  await state.set('greetings', name, greeting)
+  
+  // Enqueue for background processing
+  await enqueue({
+    topic: 'greeting.created',
+    data: greeting,
+  })
+  
+  // Return HTTP response
+  return {
+    status: 200,
+    body: greeting,
+  }
+}
+```
+
+```javascript JavaScript
+// steps/greet.step.js
+const { z } = require('zod')
+
+// 1. Configuration
+const config = {
+  name: 'GreetUser',
+  description: 'Greets a user and stores the greeting',
+  triggers: [
+    {
+      type: 'http',
+      method: 'GET',
+      path: '/greet',
+      responseSchema: {
+        200: z.object({
+          message: z.string(),
+          timestamp: z.string(),
+        }),
+      },
+    },
+  ],
+  enqueues: ['greeting.created'],
+}
+
+// 2. Handler
+const handler = async (request, { logger, enqueue, state }) => {
+  // Extract query parameter
+  const name = request.query?.name || 'World'
+  
+  // Log the action
+  logger.info('Greeting user', { name })
+  
+  // Create greeting
+  const greeting = {
+    message: `Hello, ${name}!`,
+    timestamp: new Date().toISOString(),
+  }
+  
+  // Store in state
+  await state.set('greetings', name, greeting)
+  
+  // Enqueue for background processing
+  await enqueue({
+    topic: 'greeting.created',
+    data: greeting,
+  })
+  
+  // Return HTTP response
+  return {
+    status: 200,
+    body: greeting,
+  }
+}
+
+module.exports = { config, handler }
+```
+
+```python Python
+# steps/greet_step.py
+from motia import ApiRequest, ApiResponse, FlowContext, http
+from typing import Any
+from datetime import datetime
+
+# 1. Configuration
+config = {
+    "name": "GreetUser",
+    "description": "Greets a user and stores the greeting",
+    "triggers": [
+        http("GET", "/greet"),
+    ],
+    "enqueues": ["greeting.created"],
+}
+
+# 2. Handler
+async def handler(
+    request: ApiRequest[Any], 
+    ctx: FlowContext[Any]
+) -> ApiResponse[dict[str, Any]]:
+    # Extract query parameter
+    name_param = request.query_params.get("name")
+    name = name_param[0] if isinstance(name_param, list) else name_param or "World"
+    
+    # Log the action
+    ctx.logger.info("Greeting user", {"name": name})
+    
+    # Create greeting
+    greeting = {
+        "message": f"Hello, {name}!",
+        "timestamp": datetime.now().isoformat(),
+    }
+    
+    # Store in state
+    await ctx.state.set("greetings", name, greeting)
+    
+    # Enqueue for background processing
+    await ctx.enqueue({
+        "topic": "greeting.created",
+        "data": greeting,
+    })
+    
+    # Return HTTP response
+    return ApiResponse(status=200, body=greeting)
+```
+
+</CodeGroup>
+
+## The Config Object
+
+The `config` object defines your Step's metadata and behavior:
+
+| Property | Type | Description |
+|----------|------|-------------|
+| `name` | `string` | Unique identifier for the Step |
+| `description` | `string` (optional) | Human-readable description |
+| `triggers` | `array` | How the Step is invoked |
+| `enqueues` | `array` (optional) | Queue topics this Step can publish to |
+| `flows` | `array` (optional) | Logical groupings for organization |
+
+### Triggers
+
+Triggers determine when and how your Step runs. Here are the main types:
+
+<Tabs>
+  <Tab title="HTTP">
+    Triggers on HTTP requests:
+    
+    ```typescript
+    triggers: [
+      {
+        type: 'http',
+        method: 'GET' | 'POST' | 'PUT' | 'DELETE' | 'PATCH',
+        path: '/users/:id',  // Supports path parameters
+        bodySchema: z.object({ ... }),  // Optional request validation
+        responseSchema: {
+          200: z.object({ ... }),  // Type-safe responses
+          404: z.object({ error: z.string() }),
+        },
+      },
+    ]
+    ```
+    
+    **Use cases**: REST APIs, webhooks, form submissions
+  </Tab>
+  
+  <Tab title="Queue">
+    Triggers on queue messages:
+    
+    ```typescript
+    triggers: [
+      {
+        type: 'queue',
+        topic: 'user.created',
+        input: z.object({  // Validate incoming messages
+          userId: z.string(),
+          email: z.string().email(),
+        }),
+      },
+    ]
+    ```
+    
+    **Use cases**: Background jobs, async processing, event handling
+  </Tab>
+  
+  <Tab title="Cron">
+    Triggers on a schedule:
+    
+    ```typescript
+    triggers: [
+      {
+        type: 'cron',
+        schedule: '0 0 * * *',  // Daily at midnight
+      },
+    ]
+    ```
+    
+    **Cron syntax**:
+    - `* * * * *` - Every minute
+    - `0 * * * *` - Every hour
+    - `0 0 * * *` - Daily at midnight
+    - `0 0 * * 0` - Weekly on Sunday
+    
+    **Use cases**: Cleanup tasks, reports, data syncing
+  </Tab>
+  
+  <Tab title="State">
+    Triggers on state changes:
+    
+    ```typescript
+    triggers: [
+      {
+        type: 'state',
+        condition: (input, ctx) => {
+          return input.groupId === 'users' && 
+                 input.newValue.status === 'active'
+        },
+      },
+    ]
+    ```
+    
+    **Use cases**: React to data changes, audit logs, cascading updates
+  </Tab>
+  
+  <Tab title="Stream">
+    Triggers on real-time stream events:
+    
+    ```typescript
+    triggers: [
+      {
+        type: 'stream',
+        streamName: 'chat-messages',
+        eventType: 'message.sent',
+      },
+    ]
+    ```
+    
+    **Use cases**: Real-time features, live updates, collaborative apps
+  </Tab>
+</Tabs>
+
+### Multiple Triggers
+
+Steps can have multiple triggers:
+
+```typescript
+triggers: [
+  { type: 'http', method: 'POST', path: '/process' },
+  { type: 'queue', topic: 'process.requested' },
+  { type: 'cron', schedule: '0 */6 * * *' },  // Every 6 hours
+]
+```
+
+This Step runs via HTTP, queue messages, OR cron schedule.
+
+## The Handler Function
+
+The handler receives two arguments:
+
+### 1. Input (First Argument)
+
+The input type depends on the trigger:
+
+<Tabs>
+  <Tab title="HTTP Trigger">
+    ```typescript
+    handler: async (request, ctx) => {
+      request.body      // Parsed request body
+      request.query     // Query parameters
+      request.params    // Path parameters
+      request.headers   // Request headers
+      request.method    // HTTP method
+      request.path      // Request path
+    }
+    ```
+  </Tab>
+  
+  <Tab title="Queue Trigger">
+    ```typescript
+    handler: async (input, ctx) => {
+      // input is the data from enqueue()
+      const { userId, email } = input
+    }
+    ```
+  </Tab>
+  
+  <Tab title="Cron Trigger">
+    ```typescript
+    handler: async (input, ctx) => {
+      // input is empty for cron triggers
+      // Use ctx to access state, enqueue, etc.
+    }
+    ```
+  </Tab>
+  
+  <Tab title="State Trigger">
+    ```typescript
+    handler: async (input, ctx) => {
+      input.groupId    // State group
+      input.itemId     // State item
+      input.oldValue   // Previous value
+      input.newValue   // New value
+    }
+    ```
+  </Tab>
+</Tabs>
+
+### 2. Context (Second Argument)
+
+The context provides APIs for interacting with the Motia system:
+
+| Property | Type | Description |
+|----------|------|-------------|
+| `logger` | `Logger` | Structured logging |
+| `enqueue` | `Function` | Publish to queues |
+| `state` | `State` | Key-value state storage |
+| `streams` | `Streams` | Real-time data streams |
+| `traceId` | `string` | Distributed tracing ID |
+| `invoke` | `Function` | Call other Steps directly |
+
+#### Logger
+
+```typescript
+ctx.logger.info('User created', { userId: '123' })
+ctx.logger.warn('Rate limit approaching', { count: 95 })
+ctx.logger.error('Payment failed', { error: err.message })
+```
+
+#### Enqueue
+
+```typescript
+await ctx.enqueue({
+  topic: 'email.send',
+  data: {
+    to: 'user@example.com',
+    subject: 'Welcome!',
+    body: 'Thanks for signing up',
+  },
+})
+```
+
+#### State
+
+```typescript
+// Set state
+await ctx.state.set('users', userId, { name, email, status: 'active' })
+
+// Get state
+const user = await ctx.state.get('users', userId)
+
+// Delete state
+await ctx.state.delete('users', userId)
+
+// List items in a group
+const allUsers = await ctx.state.list('users')
+```
+
+#### Streams
+
+```typescript
+// Update a stream
+await ctx.streams.todos.set(groupId, itemId, {
+  id: itemId,
+  title: 'Buy groceries',
+  completed: false,
+})
+
+// Patch updates
+await ctx.streams.todos.update(groupId, itemId, [
+  { type: 'set', path: 'completed', value: true },
+])
+```
+
+## Complete Example: Todo API
+
+Let's build a complete todo API with create, list, and process Steps:
+
+<Steps>
+  <Step title="Create Todo Step">
+    <CodeGroup>
+    
+    ```typescript steps/create-todo.step.ts
+    import type { Handlers, StepConfig } from 'motia'
+    import { z } from 'zod'
+    
+    const todoSchema = z.object({
+      title: z.string().min(1),
+      description: z.string().optional(),
+    })
+    
+    export const config = {
+      name: 'CreateTodo',
+      triggers: [
+        {
+          type: 'http',
+          method: 'POST',
+          path: '/todos',
+          bodySchema: todoSchema,
+          responseSchema: {
+            201: z.object({
+              id: z.string(),
+              title: z.string(),
+              description: z.string().optional(),
+              completed: z.boolean(),
+              createdAt: z.string(),
+            }),
+          },
+        },
+      ],
+      enqueues: ['todo.created'],
+    } as const satisfies StepConfig
+    
+    export const handler: Handlers<typeof config> = async (
+      request,
+      { logger, state, enqueue }
+    ) => {
+      const { title, description } = request.body
+      const id = crypto.randomUUID()
+      
+      const todo = {
+        id,
+        title,
+        description: description || '',
+        completed: false,
+        createdAt: new Date().toISOString(),
+      }
+      
+      // Store in state
+      await state.set('todos', id, todo)
+      
+      // Enqueue for background processing
+      await enqueue({
+        topic: 'todo.created',
+        data: { todoId: id },
+      })
+      
+      logger.info('Todo created', { id, title })
+      
+      return { status: 201, body: todo }
+    }
+    ```
+    
+    ```python steps/create_todo_step.py
+    from motia import ApiRequest, ApiResponse, FlowContext, http
+    from typing import Any
+    from datetime import datetime
+    import uuid
+    
+    config = {
+        "name": "CreateTodo",
+        "triggers": [
+            http("POST", "/todos"),
+        ],
+        "enqueues": ["todo.created"],
+    }
+    
+    async def handler(
+        request: ApiRequest[Any],
+        ctx: FlowContext[Any]
+    ) -> ApiResponse[dict[str, Any]]:
+        body = request.body or {}
+        title = body.get("title")
+        description = body.get("description", "")
+        
+        if not title:
+            return ApiResponse(
+                status=400,
+                body={"error": "Title is required"}
+            )
+        
+        todo_id = str(uuid.uuid4())
+        todo = {
+            "id": todo_id,
+            "title": title,
+            "description": description,
+            "completed": False,
+            "createdAt": datetime.now().isoformat(),
+        }
+        
+        # Store in state
+        await ctx.state.set("todos", todo_id, todo)
+        
+        # Enqueue for background processing
+        await ctx.enqueue({
+            "topic": "todo.created",
+            "data": {"todoId": todo_id},
+        })
+        
+        ctx.logger.info("Todo created", {"id": todo_id, "title": title})
+        
+        return ApiResponse(status=201, body=todo)
+    ```
+    
+    </CodeGroup>
+  </Step>
+  
+  <Step title="List Todos Step">
+    <CodeGroup>
+    
+    ```typescript steps/list-todos.step.ts
+    import type { Handlers, StepConfig } from 'motia'
+    import { z } from 'zod'
+    
+    export const config = {
+      name: 'ListTodos',
+      triggers: [
+        {
+          type: 'http',
+          method: 'GET',
+          path: '/todos',
+          responseSchema: {
+            200: z.object({
+              todos: z.array(z.any()),
+              count: z.number(),
+            }),
+          },
+        },
+      ],
+    } as const satisfies StepConfig
+    
+    export const handler: Handlers<typeof config> = async (
+      _,
+      { logger, state }
+    ) => {
+      // Get all todos from state
+      const todos = await state.list('todos')
+      
+      logger.info('Listed todos', { count: todos.length })
+      
+      return {
+        status: 200,
+        body: {
+          todos,
+          count: todos.length,
+        },
+      }
+    }
+    ```
+    
+    ```python steps/list_todos_step.py
+    from motia import ApiRequest, ApiResponse, FlowContext, http
+    from typing import Any
+    
+    config = {
+        "name": "ListTodos",
+        "triggers": [
+            http("GET", "/todos"),
+        ],
+    }
+    
+    async def handler(
+        request: ApiRequest[Any],
+        ctx: FlowContext[Any]
+    ) -> ApiResponse[dict[str, Any]]:
+        # Get all todos from state
+        todos = await ctx.state.list("todos")
+        
+        ctx.logger.info("Listed todos", {"count": len(todos)})
+        
+        return ApiResponse(
+            status=200,
+            body={
+                "todos": todos,
+                "count": len(todos),
+            }
+        )
+    ```
+    
+    </CodeGroup>
+  </Step>
+  
+  <Step title="Process Todo Step (Background)">
+    <CodeGroup>
+    
+    ```typescript steps/process-todo.step.ts
+    import type { Handlers, StepConfig } from 'motia'
+    import { z } from 'zod'
+    
+    const inputSchema = z.object({
+      todoId: z.string(),
+    })
+    
+    export const config = {
+      name: 'ProcessTodo',
+      description: 'Background processing for new todos',
+      triggers: [
+        {
+          type: 'queue',
+          topic: 'todo.created',
+          input: inputSchema,
+        },
+      ],
+    } as const satisfies StepConfig
+    
+    export const handler: Handlers<typeof config> = async (
+      input,
+      { logger, state }
+    ) => {
+      const { todoId } = input
+      
+      // Get todo from state
+      const todo = await state.get('todos', todoId)
+      
+      if (!todo) {
+        logger.warn('Todo not found', { todoId })
+        return
+      }
+      
+      logger.info('Processing todo', { todoId, title: todo.title })
+      
+      // Simulate processing
+      await new Promise(resolve => setTimeout(resolve, 2000))
+      
+      logger.info('Todo processed', { todoId })
+    }
+    ```
+    
+    ```python steps/process_todo_step.py
+    from motia import FlowContext, QueueTriggerInput
+    from typing import Any
+    import asyncio
+    
+    config = {
+        "name": "ProcessTodo",
+        "description": "Background processing for new todos",
+        "triggers": [
+            {
+                "type": "queue",
+                "topic": "todo.created",
+            }
+        ],
+    }
+    
+    async def handler(
+        input: QueueTriggerInput,
+        ctx: FlowContext[Any]
+    ) -> None:
+        todo_id = input.get("todoId")
+        
+        if not todo_id:
+            ctx.logger.warn("No todoId provided")
+            return
+        
+        # Get todo from state
+        todo = await ctx.state.get("todos", todo_id)
+        
+        if not todo:
+            ctx.logger.warn("Todo not found", {"todoId": todo_id})
+            return
+        
+        ctx.logger.info("Processing todo", {"todoId": todo_id, "title": todo.get("title")})
+        
+        # Simulate processing
+        await asyncio.sleep(2)
+        
+        ctx.logger.info("Todo processed", {"todoId": todo_id})
+    ```
+    
+    </CodeGroup>
+  </Step>
+</Steps>
+
+## Testing Your Steps
+
+With the iii engine running, test your Steps:
+
+```bash
+# Create a todo
+curl -X POST http://localhost:3111/todos \
+  -H "Content-Type: application/json" \
+  -d '{"title": "Learn Motia", "description": "Complete the tutorial"}'
+
+# Response:
+{
+  "id": "550e8400-e29b-41d4-a716-446655440000",
+  "title": "Learn Motia",
+  "description": "Complete the tutorial",
+  "completed": false,
+  "createdAt": "2026-03-04T10:30:00.000Z"
+}
+
+# List todos
+curl http://localhost:3111/todos
+
+# Response:
+{
+  "todos": [
+    {
+      "id": "550e8400-e29b-41d4-a716-446655440000",
+      "title": "Learn Motia",
+      "description": "Complete the tutorial",
+      "completed": false,
+      "createdAt": "2026-03-04T10:30:00.000Z"
+    }
+  ],
+  "count": 1
+}
+```
+
+Check your console logs to see the background processing:
+
+```
+[ProcessTodo] Processing todo: 550e8400-e29b-41d4-a716-446655440000
+[ProcessTodo] Todo processed: 550e8400-e29b-41d4-a716-446655440000
+```
+
+## Advanced Patterns
+
+### Conditional Triggers
+
+```typescript
+triggers: [
+  {
+    type: 'queue',
+    topic: 'order.created',
+    condition: (input) => input.amount > 100,  // Only process large orders
+  },
+]
+```
+
+### Error Handling
+
+```typescript
+export const handler: Handlers<typeof config> = async (input, ctx) => {
+  try {
+    await processOrder(input)
+  } catch (error) {
+    ctx.logger.error('Order processing failed', {
+      error: error.message,
+      orderId: input.orderId,
+    })
+    
+    // Enqueue for retry or dead letter queue
+    await ctx.enqueue({
+      topic: 'order.failed',
+      data: { orderId: input.orderId, error: error.message },
+    })
+    
+    return { status: 500, body: { error: 'Processing failed' } }
+  }
+}
+```
+
+### Calling Other Steps
+
+```typescript
+export const handler: Handlers<typeof config> = async (input, ctx) => {
+  // Invoke another Step directly
+  const result = await ctx.invoke('ProcessPayment', {
+    orderId: input.orderId,
+    amount: input.amount,
+  })
+  
+  return { status: 200, body: result }
+}
+```
+
+## Best Practices
+
+<CardGroup cols={2}>
+  <Card title="Keep Handlers Focused" icon="bullseye">
+    Each Step should do one thing well. Use enqueue() to chain multiple Steps together.
+  </Card>
+  
+  <Card title="Use Type Safety" icon="shield">
+    Define Zod schemas for inputs and outputs to catch errors early.
+  </Card>
+  
+  <Card title="Log Liberally" icon="file-text">
+    Use structured logging to track execution and debug issues.
+  </Card>
+  
+  <Card title="Handle Errors Gracefully" icon="exclamation-triangle">
+    Always handle errors and provide meaningful responses.
+  </Card>
+  
+  <Card title="Use State Wisely" icon="database">
+    State is for small, frequently accessed data. Use a database for large datasets.
+  </Card>
+  
+  <Card title="Name Steps Clearly" icon="tag">
+    Use descriptive names that indicate what the Step does (e.g., 'CreateUser', 'ProcessPayment').
+  </Card>
+</CardGroup>
+
+## Common Patterns
+
+### API + Queue Pattern
+
+Accept requests quickly, process in the background:
+
+```typescript
+// API Step - responds immediately
+export const handler = async (req, { enqueue }) => {
+  await enqueue({ topic: 'process', data: req.body })
+  return { status: 202, body: { status: 'processing' } }
+}
+
+// Queue Step - does the heavy work
+export const handler = async (input, { logger }) => {
+  await heavyProcessing(input)
+  logger.info('Processing complete')
+}
+```
+
+### State Audit Pattern
+
+Track all changes to a resource:
+
+```typescript
+triggers: [
+  {
+    type: 'state',
+    condition: (input) => input.groupId === 'orders',
+  },
+]
+
+handler: async (input, { logger, enqueue }) => {
+  // Log audit trail
+  logger.info('Order state changed', {
+    orderId: input.itemId,
+    from: input.oldValue,
+    to: input.newValue,
+  })
+  
+  // Notify if status changed to 'shipped'
+  if (input.newValue.status === 'shipped') {
+    await enqueue({
+      topic: 'email.send',
+      data: { orderId: input.itemId },
+    })
+  }
+}
+```
+
+### Cron + Queue Pattern
+
+Scheduled tasks that fan out to workers:
+
+```typescript
+// Cron Step - runs every hour
+triggers: [{ type: 'cron', schedule: '0 * * * *' }]
+
+handler: async (_, { state, enqueue }) => {
+  const users = await state.list('users')
+  
+  // Enqueue processing for each user
+  for (const user of users) {
+    await enqueue({
+      topic: 'user.process',
+      data: { userId: user.id },
+    })
+  }
+}
+
+// Queue Step - processes individual users
+triggers: [{ type: 'queue', topic: 'user.process' }]
+
+handler: async (input, { logger }) => {
+  await processUser(input.userId)
+  logger.info('User processed', { userId: input.userId })
+}
+```
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="Triggers Deep Dive" icon="bolt" href="/concepts/triggers">
+    Learn about all trigger types and options
+  </Card>
+  
+  <Card title="State Management" icon="database" href="/features/state-management">
+    Master state storage and retrieval
+  </Card>
+  
+  <Card title="Real-time Streams" icon="broadcast-tower" href="/features/streaming">
+    Build real-time features with streams
+  </Card>
+  
+  <Card title="Examples" icon="code" href="https://github.com/MotiaDev/motia-examples">
+    View 20+ production-ready examples
+  </Card>
+</CardGroup>

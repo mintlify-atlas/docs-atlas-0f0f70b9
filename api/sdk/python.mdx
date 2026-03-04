@@ -1,0 +1,680 @@
+---
+title: Python SDK
+description: Async Python SDK for the III Engine with function registration and trigger management
+---
+
+## Installation
+
+```bash
+pip install iii-sdk
+```
+
+## Quick Start
+
+```python
+import asyncio
+from iii import III
+
+async def my_function(data):
+    return {"result": "success"}
+
+iii = III("ws://localhost:49134")
+iii.register_function("my.function", my_function)
+
+async def main():
+    await iii.connect()
+    result = await iii.call("my.function", {"param": "value"})
+    print(result)
+
+asyncio.run(main())
+```
+
+## Initialization
+
+### III()
+
+Create a new III SDK instance.
+
+<ParamField path="address" type="str" required>
+  WebSocket address of the III Engine (e.g., `ws://localhost:49134`)
+</ParamField>
+
+<ParamField path="options" type="InitOptions">
+  Optional configuration options
+
+  <Expandable title="properties">
+    <ParamField path="worker_name" type="str">
+      Custom worker name (defaults to `hostname:pid`)
+    </ParamField>
+
+    <ParamField path="enable_metrics_reporting" type="bool" default="true">
+      Enable automatic metrics reporting to the engine
+    </ParamField>
+
+    <ParamField path="invocation_timeout_ms" type="int" default="30000">
+      Default timeout for function invocations in milliseconds
+    </ParamField>
+
+    <ParamField path="reconnection_config" type="ReconnectionConfig">
+      WebSocket reconnection behavior configuration
+
+      <Expandable title="properties">
+        <ParamField path="initial_delay_ms" type="int" default="1000">
+          Initial delay before first reconnection attempt
+        </ParamField>
+
+        <ParamField path="max_delay_ms" type="int" default="30000">
+          Maximum delay between reconnection attempts
+        </ParamField>
+
+        <ParamField path="backoff_multiplier" type="float" default="2.0">
+          Exponential backoff multiplier
+        </ParamField>
+
+        <ParamField path="jitter_factor" type="float" default="0.3">
+          Random jitter factor (0-1)
+        </ParamField>
+
+        <ParamField path="max_retries" type="int" default="-1">
+          Maximum retry attempts (-1 for infinite)
+        </ParamField>
+      </Expandable>
+    </ParamField>
+
+    <ParamField path="telemetry" type="TelemetryOptions">
+      Additional telemetry metadata
+
+      <Expandable title="properties">
+        <ParamField path="language" type="str">
+          User's language/locale
+        </ParamField>
+
+        <ParamField path="project_name" type="str">
+          Project name for analytics
+        </ParamField>
+
+        <ParamField path="framework" type="str">
+          Framework name (e.g., "fastapi", "django")
+        </ParamField>
+
+        <ParamField path="amplitude_api_key" type="str">
+          Amplitude API key for analytics
+        </ParamField>
+      </Expandable>
+    </ParamField>
+  </Expandable>
+</ParamField>
+
+```python
+from iii import III, InitOptions, TelemetryOptions
+
+iii = III(
+    "ws://localhost:49134",
+    InitOptions(
+        worker_name="my-worker",
+        invocation_timeout_ms=60000,
+        telemetry=TelemetryOptions(
+            language="en",
+            project_name="my-project",
+            framework="fastapi"
+        )
+    )
+)
+```
+
+### connect()
+
+Connect to the III Engine.
+
+```python
+await iii.connect()
+```
+
+## Function Registration
+
+### register_function()
+
+Register a function that can be invoked by other services or triggers.
+
+<ParamField path="path" type="str" required>
+  Unique function identifier (use `::` for namespacing, e.g., `external::my_lambda`)
+</ParamField>
+
+<ParamField path="handler_or_invocation" type="callable | HttpInvocationConfig" required>
+  Function handler (async function) or HTTP invocation config (external HTTP endpoint)
+</ParamField>
+
+<ParamField path="description" type="str">
+  Human-readable function description
+</ParamField>
+
+<ParamField path="metadata" type="dict">
+  Additional metadata for the function
+</ParamField>
+
+<ResponseField name="return" type="FunctionRef">
+  Function reference with `id` and `unregister()` method
+</ResponseField>
+
+```python
+# Local handler
+async def my_function(data):
+    return {"result": "success"}
+
+ref = iii.register_function("my.function", my_function, description="My function")
+
+# HTTP invocation (external endpoint)
+from iii import HttpInvocationConfig
+
+iii.register_function(
+    "external::lambda",
+    HttpInvocationConfig(
+        url="https://my-lambda.example.com/invoke",
+        method="POST",
+        timeout_ms=10000,
+        headers={"X-Custom-Header": "value"},
+    ),
+    description="External Lambda function"
+)
+
+# Unregister later
+ref.unregister()
+```
+
+## Function Invocation
+
+### call()
+
+Invoke a function synchronously and wait for the result.
+
+<ParamField path="path" type="str" required>
+  ID of the function to invoke
+</ParamField>
+
+<ParamField path="data" type="any" required>
+  Input data to pass to the function
+</ParamField>
+
+<ParamField path="timeout" type="float" default="30.0">
+  Timeout in seconds
+</ParamField>
+
+<ResponseField name="return" type="Any">
+  Function result
+</ResponseField>
+
+```python
+result = await iii.call("my.function", {"param": "value"})
+print(result)
+
+# With custom timeout
+result = await iii.call("slow.function", {"data": "x"}, timeout=60.0)
+```
+
+### call_void()
+
+Invoke a function asynchronously without waiting for a result (fire-and-forget).
+
+<ParamField path="path" type="str" required>
+  ID of the function to invoke
+</ParamField>
+
+<ParamField path="data" type="any" required>
+  Input data to pass to the function
+</ParamField>
+
+```python
+iii.call_void("my.function", {"param": "value"})
+# Function is invoked in the background, no result is returned
+```
+
+### trigger()
+
+Alias for `call()`. Invokes a function synchronously.
+
+```python
+result = await iii.trigger("my.function", {"param": "value"})
+```
+
+### trigger_void()
+
+Alias for `call_void()`. Invokes a function asynchronously.
+
+```python
+iii.trigger_void("my.function", {"param": "value"})
+```
+
+## Trigger Management
+
+### register_trigger()
+
+Register a trigger to automatically invoke a function based on events.
+
+<ParamField path="type" type="str" required>
+  Trigger type (e.g., `http`, `schedule`, custom types)
+</ParamField>
+
+<ParamField path="function_id" type="str" required>
+  ID of the function to invoke when triggered
+</ParamField>
+
+<ParamField path="config" type="dict" required>
+  Trigger-specific configuration (depends on trigger type)
+</ParamField>
+
+<ResponseField name="return" type="Trigger">
+  Trigger object with `unregister()` method
+</ResponseField>
+
+```python
+# HTTP trigger
+trigger = iii.register_trigger(
+    type="http",
+    function_id="my.function",
+    config={
+        "api_path": "/hello",
+        "http_method": "POST",
+    }
+)
+
+# Unregister later
+trigger.unregister()
+```
+
+### register_trigger_type()
+
+Register a custom trigger type with custom logic.
+
+<ParamField path="id" type="str" required>
+  Unique trigger type identifier
+</ParamField>
+
+<ParamField path="description" type="str" required>
+  Human-readable description
+</ParamField>
+
+<ParamField path="handler" type="TriggerHandler" required>
+  Trigger type handler with `register_trigger` and `unregister_trigger` methods
+</ParamField>
+
+```python
+from iii import TriggerHandler, TriggerConfig
+
+class MyTriggerHandler(TriggerHandler):
+    async def register_trigger(self, config: TriggerConfig):
+        # Setup logic when a trigger of this type is registered
+        print(f"Trigger registered: {config.id}")
+    
+    async def unregister_trigger(self, config: TriggerConfig):
+        # Cleanup logic when a trigger is unregistered
+        print(f"Trigger unregistered: {config.id}")
+
+iii.register_trigger_type(
+    "myTriggerType",
+    "My custom trigger type",
+    MyTriggerHandler()
+)
+```
+
+### unregister_trigger_type()
+
+Unregister a custom trigger type.
+
+<ParamField path="id" type="str" required>
+  Trigger type ID to unregister
+</ParamField>
+
+```python
+iii.unregister_trigger_type("myTriggerType")
+```
+
+## Service Registration
+
+### register_service()
+
+Register a service for grouping related functions.
+
+<ParamField path="id" type="str" required>
+  Service identifier
+</ParamField>
+
+<ParamField path="description" type="str">
+  Service description
+</ParamField>
+
+<ParamField path="parent_id" type="str">
+  Parent service ID for hierarchical organization
+</ParamField>
+
+```python
+iii.register_service(
+    "my-service",
+    description="My service description"
+)
+```
+
+## Engine Functions
+
+### list_functions()
+
+List all registered functions in the engine.
+
+<ResponseField name="return" type="list[FunctionInfo]">
+  List of function information objects
+</ResponseField>
+
+```python
+functions = await iii.list_functions()
+for fn in functions:
+    print(fn.function_id, fn.description)
+```
+
+### list_workers()
+
+List all connected workers in the engine.
+
+<ResponseField name="return" type="list[WorkerInfo]">
+  List of worker information objects
+</ResponseField>
+
+```python
+workers = await iii.list_workers()
+for worker in workers:
+    print(worker.name, worker.status, worker.function_count)
+```
+
+## Channels
+
+### create_channel()
+
+Create a streaming channel pair for worker-to-worker data transfer.
+
+<ParamField path="buffer_size" type="int">
+  Optional buffer size for the channel (defaults to 64)
+</ParamField>
+
+<ResponseField name="return" type="Channel">
+  Channel object with `writer`, `reader`, `writer_ref`, and `reader_ref`
+</ResponseField>
+
+```python
+channel = await iii.create_channel(buffer_size=128)
+
+# Write data
+await channel.writer.write({"data": "hello"})
+await channel.writer.close()
+
+# Read data
+async for item in channel.reader:
+    print(item)
+
+# Pass channel refs to other functions
+await iii.call("processData", {
+    "input": channel.reader_ref,
+    "output": channel.writer_ref,
+})
+```
+
+## Event Listeners
+
+### on_functions_available()
+
+Subscribe to function availability events.
+
+<ParamField path="callback" type="callable" required>
+  Callback invoked when functions are registered/unregistered
+  ```python
+  def callback(functions: list[FunctionInfo]) -> None:
+      ...
+  ```
+</ParamField>
+
+<ResponseField name="return" type="callable">
+  Unsubscribe function
+</ResponseField>
+
+```python
+def on_functions_changed(functions):
+    print(f"Available functions: {[f.function_id for f in functions]}")
+
+unsubscribe = iii.on_functions_available(on_functions_changed)
+
+# Unsubscribe later
+unsubscribe()
+```
+
+### on_connection_state_change()
+
+Monitor WebSocket connection state changes.
+
+<ParamField path="callback" type="callable" required>
+  Callback invoked when connection state changes
+  ```python
+  def callback(state: str) -> None:
+      ...
+  ```
+</ParamField>
+
+<ResponseField name="return" type="callable">
+  Unsubscribe function
+</ResponseField>
+
+```python
+def on_state_change(state):
+    print(f"Connection state: {state}")
+
+unsubscribe = iii.on_connection_state_change(on_state_change)
+
+# Unsubscribe later
+unsubscribe()
+```
+
+### get_connection_state()
+
+Get the current connection state.
+
+<ResponseField name="return" type="str">
+  Current state: `disconnected`, `connecting`, `connected`, `reconnecting`, or `failed`
+</ResponseField>
+
+```python
+state = iii.get_connection_state()
+print(f"Current state: {state}")
+```
+
+## Context & Logging
+
+### get_context()
+
+Get the current execution context (available within function handlers).
+
+<ResponseField name="return" type="Context">
+  Context object with `logger`
+</ResponseField>
+
+```python
+from iii import get_context
+
+async def my_function(data):
+    ctx = get_context()
+    
+    ctx.logger.info("Processing request", extra={"input": data})
+    ctx.logger.warning("Something might be wrong")
+    ctx.logger.error("An error occurred", extra={"error": "details"})
+    
+    return {"result": "success"}
+
+iii.register_function("my.function", my_function)
+```
+
+### with_context()
+
+Run a function with a custom context.
+
+<ParamField path="fn" type="callable" required>
+  Function to execute
+</ParamField>
+
+<ParamField path="context" type="Context" required>
+  Context to use during execution
+</ParamField>
+
+```python
+from iii import with_context, Context, Logger
+
+logger = Logger(function_name="my-function")
+ctx = Context(logger=logger)
+
+await with_context(
+    lambda _: some_function(),
+    ctx
+)
+```
+
+## Lifecycle
+
+### shutdown()
+
+Gracefully shut down the SDK, cleaning up all resources.
+
+```python
+await iii.shutdown()
+```
+
+## Properties
+
+### worker_id
+
+Get the worker ID assigned by the engine.
+
+<ResponseField name="return" type="str | None">
+  Worker ID or None if not yet registered
+</ResponseField>
+
+```python
+worker_id = iii.worker_id
+print(f"Worker ID: {worker_id}")
+```
+
+## Types
+
+### FunctionInfo
+
+```python
+from dataclasses import dataclass
+
+@dataclass
+class FunctionInfo:
+    function_id: str
+    description: str | None = None
+    request_format: dict | None = None
+    response_format: dict | None = None
+    metadata: dict | None = None
+```
+
+### WorkerInfo
+
+```python
+@dataclass
+class WorkerInfo:
+    id: str
+    name: str | None
+    runtime: str | None
+    version: str | None
+    os: str | None
+    ip_address: str | None
+    status: str
+    connected_at_ms: int
+    function_count: int
+    functions: list[str]
+    active_invocations: int
+```
+
+### ApiRequest / ApiResponse
+
+```python
+from iii import ApiRequest, ApiResponse
+
+@dataclass
+class ApiRequest:
+    path_params: dict[str, str]
+    query_params: dict[str, str | list[str]]
+    body: Any
+    headers: dict[str, str | list[str]]
+    method: str
+    request_body: ChannelReader
+
+@dataclass
+class ApiResponse:
+    status: int
+    data: Any = None
+    headers: dict[str, str] | None = None
+```
+
+## Examples
+
+### Basic HTTP API
+
+```python
+import asyncio
+from iii import III, ApiRequest, ApiResponse
+
+iii = III("ws://localhost:49134")
+
+async def hello(data):
+    req = ApiRequest(**data)
+    return ApiResponse(status=200, data={"message": "Hello, world!"})
+
+iii.register_function("api.hello", hello)
+
+async def main():
+    await iii.connect()
+    
+    iii.register_trigger(
+        type="http",
+        function_id="api.hello",
+        config={"api_path": "/hello", "http_method": "GET"}
+    )
+    
+    # Keep running
+    await asyncio.Future()
+
+asyncio.run(main())
+```
+
+### Calling Other Functions
+
+```python
+async def process_order(order):
+    # Call payment service
+    payment = await iii.call("payment.charge", {
+        "amount": order["total"],
+        "customer": order["customerId"],
+    })
+    
+    # Notify warehouse asynchronously
+    iii.call_void("warehouse.ship", {"orderId": order["id"]})
+    
+    return {"success": True, "paymentId": payment["id"]}
+
+iii.register_function("processOrder", process_order)
+```
+
+### Streaming Data with Channels
+
+```python
+async def process_stream(req):
+    channel = await iii.create_channel()
+    
+    # Process in background
+    iii.call_void("processData", {"input": channel.reader_ref})
+    
+    # Write data
+    for i in range(100):
+        await channel.writer.write({"value": i})
+    await channel.writer.close()
+    
+    return {"status": "processing"}
+
+iii.register_function("processStream", process_stream)
+```

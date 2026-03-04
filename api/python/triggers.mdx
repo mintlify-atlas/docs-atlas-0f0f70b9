@@ -1,0 +1,492 @@
+---
+title: 'Triggers'
+description: 'Trigger constructors for HTTP, queue, cron, state, and stream events'
+---
+
+## Overview
+
+Triggers define when a step executes. Motia supports HTTP/API triggers, queue triggers, cron schedules, state change triggers, and stream event triggers.
+
+## HTTP Triggers
+
+### http
+
+```python
+from motia.triggers import http
+
+trigger = http(method, path, **options)
+```
+
+Create an HTTP/API trigger configuration.
+
+<ParamField path="method" type="ApiRouteMethod" required>
+  HTTP method: `"GET"`, `"POST"`, `"PUT"`, `"DELETE"`, `"PATCH"`, `"OPTIONS"`, or `"HEAD"`.
+</ParamField>
+
+<ParamField path="path" type="str" required>
+  URL path pattern. Can include path parameters like `/users/:id`.
+</ParamField>
+
+<ParamField path="body_schema" type="Any">
+  Pydantic model or JSON schema for request body validation.
+</ParamField>
+
+<ParamField path="response_schema" type="dict[int, Any]">
+  Response schemas keyed by status code. Values can be Pydantic models or JSON schemas.
+</ParamField>
+
+<ParamField path="query_params" type="list[QueryParam]">
+  List of query parameter definitions.
+</ParamField>
+
+<ParamField path="middleware" type="list[ApiMiddleware]">
+  List of middleware functions to process requests.
+</ParamField>
+
+<ParamField path="condition" type="Callable[[ApiRequest, FlowContext], bool | Awaitable[bool]]">
+  Optional condition function to filter requests.
+</ParamField>
+
+<ResponseField name="return" type="ApiTrigger">
+  HTTP trigger configuration.
+</ResponseField>
+
+#### Example
+
+```python
+from motia.triggers import http
+from pydantic import BaseModel
+
+class UserInput(BaseModel):
+    name: str
+    email: str
+
+class UserOutput(BaseModel):
+    id: str
+    name: str
+
+trigger = http(
+    "POST",
+    "/api/users",
+    body_schema=UserInput,
+    response_schema={
+        201: UserOutput,
+        400: {"type": "object", "properties": {"error": {"type": "string"}}}
+    },
+    middleware=[auth_middleware, logging_middleware]
+)
+```
+
+### api (Deprecated)
+
+```python
+from motia.triggers import api
+```
+
+<Warning>
+  `api()` is deprecated. Use `http()` instead.
+</Warning>
+
+## Queue Triggers
+
+### queue
+
+```python
+from motia.triggers import queue
+
+trigger = queue(topic, **options)
+```
+
+Create a queue trigger configuration.
+
+<ParamField path="topic" type="str" required>
+  Queue topic name to subscribe to.
+</ParamField>
+
+<ParamField path="input" type="Any">
+  Pydantic model or JSON schema for input validation.
+</ParamField>
+
+<ParamField path="infrastructure" type="InfrastructureConfig">
+  Infrastructure configuration for queue and handler resources.
+</ParamField>
+
+<ParamField path="condition" type="Callable[[Any, FlowContext], bool | Awaitable[bool]]">
+  Optional condition function to filter messages.
+</ParamField>
+
+<ResponseField name="return" type="QueueTrigger">
+  Queue trigger configuration.
+</ResponseField>
+
+#### Example
+
+```python
+from motia.triggers import queue
+from motia.types import InfrastructureConfig, QueueConfig
+from pydantic import BaseModel
+
+class OrderEvent(BaseModel):
+    order_id: str
+    status: str
+
+trigger = queue(
+    "order-events",
+    input=OrderEvent,
+    infrastructure=InfrastructureConfig(
+        queue=QueueConfig(
+            type="fifo",
+            max_retries=5,
+            visibility_timeout=60
+        )
+    ),
+    condition=lambda data, ctx: data.status == "completed"
+)
+```
+
+## Cron Triggers
+
+### cron
+
+```python
+from motia.triggers import cron
+
+trigger = cron(expression, **options)
+```
+
+Create a cron schedule trigger.
+
+<ParamField path="expression" type="str" required>
+  Cron expression in standard format: `minute hour day month weekday`.
+  
+  Examples:
+  - `"0 0 * * *"` - Daily at midnight
+  - `"*/15 * * * *"` - Every 15 minutes
+  - `"0 9 * * 1-5"` - Weekdays at 9 AM
+</ParamField>
+
+<ParamField path="condition" type="Callable[[None, FlowContext], bool | Awaitable[bool]]">
+  Optional condition function to conditionally skip executions.
+</ParamField>
+
+<ResponseField name="return" type="CronTrigger">
+  Cron trigger configuration.
+</ResponseField>
+
+#### Example
+
+```python
+from motia.triggers import cron
+
+# Run daily at 2 AM
+daily_trigger = cron("0 2 * * *")
+
+# Run every hour on weekdays
+weekday_trigger = cron("0 * * * 1-5")
+
+# Run every 30 minutes
+frequent_trigger = cron("*/30 * * * *")
+```
+
+## State Triggers
+
+### state
+
+```python
+from motia.triggers import state
+
+trigger = state(**options)
+```
+
+Create a state change trigger that fires when state is modified.
+
+<ParamField path="condition" type="Callable[[StateTriggerInput, FlowContext], bool | Awaitable[bool]]">
+  Optional condition function to filter state changes.
+</ParamField>
+
+<ResponseField name="return" type="StateTrigger">
+  State trigger configuration.
+</ResponseField>
+
+#### Example
+
+```python
+from motia.triggers import state
+
+# Trigger on any state change
+any_change = state()
+
+# Trigger only when specific conditions are met
+conditional = state(
+    condition=lambda input_data, ctx: (
+        input_data.group_id == "users" and 
+        input_data.new_value.get("status") == "active"
+    )
+)
+```
+
+### StateTriggerInput
+
+Input received when a state trigger fires.
+
+<ResponseField name="type" type="'state'">
+  Always `"state"`.
+</ResponseField>
+
+<ResponseField name="group_id" type="str">
+  The state scope that changed.
+</ResponseField>
+
+<ResponseField name="item_id" type="str">
+  The item key that changed.
+</ResponseField>
+
+<ResponseField name="old_value" type="Any | None">
+  Previous value before the change.
+</ResponseField>
+
+<ResponseField name="new_value" type="Any | None">
+  New value after the change.
+</ResponseField>
+
+## Stream Triggers
+
+### stream
+
+```python
+from motia.triggers import stream
+
+trigger = stream(stream_name, **options)
+```
+
+Create a stream event trigger that fires on stream operations.
+
+<ParamField path="stream_name" type="str" required>
+  Name of the stream to subscribe to.
+</ParamField>
+
+<ParamField path="group_id" type="str">
+  Optional group ID to filter events.
+</ParamField>
+
+<ParamField path="item_id" type="str">
+  Optional item ID to filter events.
+</ParamField>
+
+<ParamField path="condition" type="Callable[[StreamTriggerInput, FlowContext], bool | Awaitable[bool]]">
+  Optional condition function to filter events.
+</ParamField>
+
+<ResponseField name="return" type="StreamTrigger">
+  Stream trigger configuration.
+</ResponseField>
+
+#### Example
+
+```python
+from motia.triggers import stream
+
+# Subscribe to all events in a stream
+all_events = stream("chat")
+
+# Subscribe to events in a specific group
+room_events = stream("chat", group_id="room-123")
+
+# Subscribe to events for a specific item
+user_events = stream("chat", group_id="room-123", item_id="user-456")
+
+# Conditional stream trigger
+create_only = stream(
+    "chat",
+    condition=lambda input_data, ctx: input_data.event.type == "create"
+)
+```
+
+### StreamTriggerInput
+
+Input received when a stream trigger fires.
+
+<ResponseField name="type" type="'stream'">
+  Always `"stream"`.
+</ResponseField>
+
+<ResponseField name="stream_name" type="str">
+  Name of the stream.
+</ResponseField>
+
+<ResponseField name="group_id" type="str">
+  Group identifier where the event occurred.
+</ResponseField>
+
+<ResponseField name="id" type="str">
+  Item identifier.
+</ResponseField>
+
+<ResponseField name="timestamp" type="int">
+  Event timestamp in milliseconds.
+</ResponseField>
+
+<ResponseField name="event" type="StreamEvent">
+  Event details with `type` ("create", "update", "delete") and `data`.
+</ResponseField>
+
+## Request Types
+
+### ApiRequest[TBody]
+
+API request object for HTTP triggers.
+
+<ResponseField name="path_params" type="dict[str, str]">
+  Path parameters extracted from the URL.
+</ResponseField>
+
+<ResponseField name="query_params" type="dict[str, str | list[str]]">
+  Query string parameters.
+</ResponseField>
+
+<ResponseField name="body" type="TBody | None">
+  Request body, validated against `body_schema` if provided.
+</ResponseField>
+
+<ResponseField name="headers" type="dict[str, str | list[str]]">
+  Request headers.
+</ResponseField>
+
+### MotiaHttpArgs[TBody]
+
+Full HTTP request/response object for streaming responses.
+
+<ResponseField name="request" type="MotiaHttpRequest[TBody]">
+  Request details including body, headers, path/query params, and method.
+</ResponseField>
+
+<ResponseField name="response" type="MotiaHttpResponse">
+  Response writer for streaming responses.
+</ResponseField>
+
+#### MotiaHttpResponse Methods
+
+```python
+await response.status(200)
+await response.headers({"Content-Type": "application/json"})
+response.writer.stream.write(b"data")
+response.close()
+```
+
+## Response Types
+
+### ApiResponse[TOutput]
+
+API response object returned from HTTP handlers.
+
+<ResponseField name="status" type="int" required>
+  HTTP status code.
+</ResponseField>
+
+<ResponseField name="body" type="Any" required>
+  Response body data.
+</ResponseField>
+
+<ResponseField name="headers" type="dict[str, str]" default="{}">
+  Response headers.
+</ResponseField>
+
+#### Example
+
+```python
+return {
+    "status": 201,
+    "body": {"id": "user-123", "name": "Alice"},
+    "headers": {"X-Request-ID": ctx.trace_id}
+}
+```
+
+## Middleware
+
+### ApiMiddleware
+
+Middleware function signature for HTTP triggers.
+
+```python
+from motia.types import ApiRequest, ApiResponse, FlowContext
+
+async def my_middleware(
+    req: ApiRequest,
+    ctx: FlowContext,
+    next: Callable[[], Awaitable[ApiResponse]]
+) -> ApiResponse:
+    # Pre-processing
+    ctx.logger.info(f"Request to {ctx.trigger.path}")
+    
+    # Call next middleware/handler
+    response = await next()
+    
+    # Post-processing
+    response.headers["X-Powered-By"] = "Motia"
+    
+    return response
+```
+
+## Usage Examples
+
+### Multi-Trigger Step
+
+```python
+from motia import step, StepConfig
+from motia.triggers import http, queue, cron
+
+my_step = step(
+    StepConfig(
+        name="multi-trigger-step",
+        triggers=[
+            http("GET", "/health"),
+            queue("events"),
+            cron("0 * * * *")
+        ]
+    ),
+    handler=async def handle(input_data, ctx):
+        return await ctx.match({
+            "http": lambda req: {"status": 200, "body": {"ok": True}},
+            "queue": lambda data: process_event(data),
+            "cron": lambda: cleanup_task(),
+        })
+)
+```
+
+### Conditional Triggers
+
+```python
+from motia.triggers import http, queue
+
+# Only process premium users
+queue_trigger = queue(
+    "user-events",
+    condition=lambda data, ctx: data.get("tier") == "premium"
+)
+
+# Only handle POST requests with specific header
+api_trigger = http(
+    "POST",
+    "/webhook",
+    condition=lambda req, ctx: req.headers.get("X-API-Key") == "secret"
+)
+```
+
+### Stream with Filters
+
+```python
+from motia.triggers import stream
+
+# React to new chat messages only
+chat_trigger = stream(
+    "chat",
+    group_id="room-123",
+    condition=lambda input_data, ctx: input_data.event.type == "create"
+)
+```
+
+## Related
+
+- [Step](/api/python/step) - Creating step definitions
+- [Context](/api/python/context) - Flow context for handlers
+- [Motia](/api/python/motia) - Runtime manager

@@ -1,0 +1,441 @@
+---
+title: 'Triggers'
+description: 'Define triggers for HTTP, queue, cron, state, and stream events'
+---
+
+## Overview
+
+Triggers define when and how steps are executed. Motia supports five types of triggers: HTTP requests, queue messages, cron schedules, state changes, and stream events.
+
+## Functions
+
+### `http`
+
+Creates an HTTP trigger for API endpoints.
+
+```typescript
+function http<TOptions extends ApiOptions<any> | undefined = undefined>(
+  method: ApiRouteMethod,
+  path: string,
+  options?: TOptions,
+  condition?: TriggerCondition
+): ApiTrigger<TOptions extends ApiOptions<infer S> ? S : undefined>
+```
+
+<ParamField path="method" type="ApiRouteMethod" required>
+  HTTP method: `'GET'`, `'POST'`, `'PUT'`, `'DELETE'`, `'PATCH'`, `'OPTIONS'`, or `'HEAD'`.
+</ParamField>
+
+<ParamField path="path" type="string" required>
+  The API route path (e.g., `/users/:id`).
+</ParamField>
+
+<ParamField path="options" type="ApiOptions<TSchema>">
+  Configuration options for the HTTP trigger.
+  
+  <ParamField path="bodySchema" type="StepSchemaInput">
+    Zod schema or JSON schema for request body validation.
+  </ParamField>
+  
+  <ParamField path="responseSchema" type="Record<number, StepSchemaInput>">
+    Response schemas indexed by status code.
+  </ParamField>
+  
+  <ParamField path="queryParams" type="readonly QueryParam[]">
+    Expected query parameters.
+  </ParamField>
+  
+  <ParamField path="middleware" type="readonly ApiMiddleware[]">
+    Array of middleware functions.
+  </ParamField>
+</ParamField>
+
+<ParamField path="condition" type="TriggerCondition">
+  Optional condition function to determine if trigger should execute.
+</ParamField>
+
+<ResponseField name="return" type="ApiTrigger">
+  An HTTP trigger configuration object.
+</ResponseField>
+
+#### Example
+
+```typescript
+import { step, http } from 'motia'
+import { z } from 'zod'
+
+export default step({
+  name: 'create-user',
+  triggers: [
+    http('POST', '/users', {
+      bodySchema: z.object({
+        name: z.string(),
+        email: z.string().email()
+      }),
+      responseSchema: {
+        200: z.object({ id: z.string(), name: z.string() }),
+        400: z.object({ error: z.string() })
+      }
+    })
+  ]
+}, async (input, ctx) => {
+  const { name, email } = ctx.getData()
+  // Create user...
+  return { status: 200, body: { id: '123', name } }
+})
+```
+
+### `api` (Deprecated)
+
+**Note:** Use `http()` instead. This function will be removed in a future version.
+
+```typescript
+function api<TOptions extends ApiOptions<any> | undefined = undefined>(
+  method: ApiRouteMethod,
+  path: string,
+  options?: TOptions,
+  condition?: TriggerCondition
+): ApiTrigger<TOptions extends ApiOptions<infer S> ? S : undefined>
+```
+
+### `queue`
+
+Creates a queue trigger for asynchronous message processing.
+
+```typescript
+function queue<TOptions extends QueueOptions<any> | undefined = undefined>(
+  topic: string,
+  options?: TOptions,
+  condition?: TriggerCondition
+): QueueTrigger<TOptions extends QueueOptions<infer S> ? S : undefined>
+```
+
+<ParamField path="topic" type="string" required>
+  The queue topic name to subscribe to.
+</ParamField>
+
+<ParamField path="options" type="QueueOptions<TSchema>">
+  Configuration options for the queue trigger.
+  
+  <ParamField path="input" type="StepSchemaInput">
+    Zod schema or JSON schema for message validation.
+  </ParamField>
+  
+  <ParamField path="infrastructure" type="Partial<InfrastructureConfig>">
+    Infrastructure configuration for the queue.
+    
+    <ParamField path="handler" type="Partial<HandlerConfig>">
+      Handler resource configuration.
+      
+      <ParamField path="ram" type="number">
+        RAM allocation in MB.
+      </ParamField>
+      
+      <ParamField path="cpu" type="number">
+        CPU allocation.
+      </ParamField>
+      
+      <ParamField path="timeout" type="number">
+        Timeout in seconds.
+      </ParamField>
+    </ParamField>
+    
+    <ParamField path="queue" type="Partial<QueueConfig>">
+      Queue configuration.
+      
+      <ParamField path="type" type="'fifo' | 'standard'">
+        Queue type.
+      </ParamField>
+      
+      <ParamField path="maxRetries" type="number">
+        Maximum retry attempts.
+      </ParamField>
+      
+      <ParamField path="visibilityTimeout" type="number">
+        Visibility timeout in seconds.
+      </ParamField>
+      
+      <ParamField path="delaySeconds" type="number">
+        Delay before processing in seconds.
+      </ParamField>
+    </ParamField>
+  </ParamField>
+</ParamField>
+
+<ParamField path="condition" type="TriggerCondition">
+  Optional condition function to filter messages.
+</ParamField>
+
+<ResponseField name="return" type="QueueTrigger">
+  A queue trigger configuration object.
+</ResponseField>
+
+#### Example
+
+```typescript
+import { step, queue } from 'motia'
+import { z } from 'zod'
+
+export default step({
+  name: 'process-payment',
+  triggers: [
+    queue('payments', {
+      input: z.object({
+        orderId: z.string(),
+        amount: z.number(),
+        currency: z.string()
+      }),
+      infrastructure: {
+        handler: { ram: 512, timeout: 30 },
+        queue: { type: 'fifo', maxRetries: 3 }
+      }
+    })
+  ]
+}, async (input, ctx) => {
+  const payment = ctx.getData()
+  // Process payment...
+})
+```
+
+### `cron`
+
+Creates a cron trigger for scheduled tasks.
+
+```typescript
+function cron(
+  expression: string,
+  condition?: TriggerCondition
+): CronTrigger
+```
+
+<ParamField path="expression" type="string" required>
+  Cron expression (e.g., `'0 0 * * *'` for daily at midnight).
+</ParamField>
+
+<ParamField path="condition" type="TriggerCondition">
+  Optional condition to determine if task should run.
+</ParamField>
+
+<ResponseField name="return" type="CronTrigger">
+  A cron trigger configuration object.
+</ResponseField>
+
+#### Example
+
+```typescript
+import { step, cron } from 'motia'
+
+export default step({
+  name: 'daily-report',
+  triggers: [cron('0 9 * * *')] // Every day at 9 AM
+}, async (input, ctx) => {
+  ctx.logger.info('Generating daily report')
+  // Generate report...
+})
+```
+
+### `state`
+
+Creates a state change trigger.
+
+```typescript
+function state(condition?: TriggerCondition): StateTrigger
+```
+
+<ParamField path="condition" type="TriggerCondition">
+  Optional condition to filter state changes.
+</ParamField>
+
+<ResponseField name="return" type="StateTrigger">
+  A state trigger configuration object.
+</ResponseField>
+
+#### Example
+
+```typescript
+import { step, state } from 'motia'
+
+export default step({
+  name: 'on-user-change',
+  triggers: [state((input, ctx) => {
+    return input.group_id.startsWith('user:')
+  })]
+}, async (input, ctx) => {
+  if (ctx.is.state(input)) {
+    const { old_value, new_value } = input
+    ctx.logger.info('User state changed', { old_value, new_value })
+  }
+})
+```
+
+### `stream`
+
+Creates a stream event trigger.
+
+```typescript
+function stream(
+  streamName: string,
+  optionsOrCondition?: StreamOptions | TriggerCondition
+): StreamTrigger
+```
+
+<ParamField path="streamName" type="string" required>
+  The name of the stream to subscribe to.
+</ParamField>
+
+<ParamField path="optionsOrCondition" type="StreamOptions | TriggerCondition">
+  Either options object or condition function.
+  
+  <ParamField path="groupId" type="string">
+    Specific group ID to filter events.
+  </ParamField>
+  
+  <ParamField path="itemId" type="string">
+    Specific item ID to filter events.
+  </ParamField>
+  
+  <ParamField path="condition" type="TriggerCondition">
+    Condition function to filter events.
+  </ParamField>
+</ParamField>
+
+<ResponseField name="return" type="StreamTrigger">
+  A stream trigger configuration object.
+</ResponseField>
+
+#### Example
+
+```typescript
+import { step, stream } from 'motia'
+
+export default step({
+  name: 'on-message',
+  triggers: [
+    stream('chat', {
+      groupId: 'room-123',
+      condition: (input, ctx) => {
+        if (ctx.is.stream(input)) {
+          return input.event.type === 'create'
+        }
+        return false
+      }
+    })
+  ]
+}, async (input, ctx) => {
+  if (ctx.is.stream(input)) {
+    const message = input.event.data
+    // Handle new message...
+  }
+})
+```
+
+## Types
+
+### `ApiRouteMethod`
+
+```typescript
+type ApiRouteMethod = 'GET' | 'POST' | 'PUT' | 'DELETE' | 'PATCH' | 'OPTIONS' | 'HEAD'
+```
+
+### `TriggerCondition`
+
+```typescript
+type TriggerCondition<TInput = unknown> = (
+  input: TriggerInput<TInput>,
+  ctx: FlowContext<never, TriggerInput<TInput>>
+) => boolean | Promise<boolean>
+```
+
+### `ApiTrigger`
+
+```typescript
+type ApiTrigger<TSchema extends StepSchemaInput | undefined = any> = {
+  type: 'http'
+  path: string
+  method: ApiRouteMethod
+  bodySchema?: TSchema
+  responseSchema?: Record<number, StepSchemaInput>
+  queryParams?: readonly QueryParam[]
+  middleware?: readonly ApiMiddleware<any, any>[]
+  condition?: TriggerCondition
+}
+```
+
+### `QueueTrigger`
+
+```typescript
+type QueueTrigger<TSchema extends StepSchemaInput | undefined = any> = {
+  type: 'queue'
+  topic: string
+  input?: TSchema
+  condition?: TriggerCondition
+  infrastructure?: Partial<InfrastructureConfig>
+}
+```
+
+### `CronTrigger`
+
+```typescript
+type CronTrigger = {
+  type: 'cron'
+  expression: string
+  input?: never
+  condition?: TriggerCondition
+}
+```
+
+### `StateTrigger`
+
+```typescript
+type StateTrigger<TSchema extends StepSchemaInput | undefined = any> = {
+  type: 'state'
+  condition?: TriggerCondition<InferSchema<TSchema>>
+}
+```
+
+### `StreamTrigger`
+
+```typescript
+type StreamTrigger<TSchema extends StepSchemaInput | undefined = any> = {
+  type: 'stream'
+  streamName: string
+  groupId?: string
+  itemId?: string
+  condition?: TriggerCondition<InferSchema<TSchema>>
+}
+```
+
+### `TriggerConfig`
+
+```typescript
+type TriggerConfig = 
+  | QueueTrigger 
+  | ApiTrigger 
+  | CronTrigger 
+  | StateTrigger 
+  | StreamTrigger
+```
+
+### `QueryParam`
+
+```typescript
+interface QueryParam {
+  name: string
+  description: string
+}
+```
+
+### `ApiMiddleware`
+
+```typescript
+type ApiMiddleware<TBody = unknown, TEnqueueData = never> = (
+  req: MotiaHttpArgs<TBody>,
+  ctx: FlowContext<TEnqueueData, MotiaHttpArgs<TBody>>,
+  next: () => Promise<ApiResponse | void>
+) => Promise<ApiResponse | void>
+```
+
+## Related
+
+- [Step](/api/typescript/step)
+- [Context](/api/typescript/context)

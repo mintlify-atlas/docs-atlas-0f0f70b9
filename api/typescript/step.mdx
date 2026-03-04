@@ -1,0 +1,183 @@
+---
+title: 'Step'
+description: 'Create and configure Motia steps'
+---
+
+## Overview
+
+Steps are the building blocks of Motia applications. They define handlers that respond to various triggers like HTTP requests, queue messages, cron schedules, state changes, and stream events.
+
+## Functions
+
+### `step`
+
+Defines a step with its configuration and handler.
+
+```typescript
+function step<TConfig extends StepConfig>(
+  config: TConfig,
+  handler: Handlers<TConfig>
+): StepDefinition<TConfig>
+
+function step<TConfig extends StepConfig>(
+  config: TConfig
+): StepBuilder<TConfig>
+```
+
+<ParamField path="config" type="TConfig extends StepConfig" required>
+  The step configuration object.
+  
+  <ParamField path="name" type="string" required>
+    The unique name of the step.
+  </ParamField>
+  
+  <ParamField path="description" type="string">
+    Optional description of the step's purpose.
+  </ParamField>
+  
+  <ParamField path="triggers" type="readonly TriggerConfig[]" required>
+    Array of triggers that activate this step.
+  </ParamField>
+  
+  <ParamField path="enqueues" type="readonly Enqueue[]">
+    Topics this step can enqueue messages to.
+  </ParamField>
+  
+  <ParamField path="virtualEnqueues" type="readonly Enqueue[]">
+    Virtual queue topics for type safety without actual queue creation.
+  </ParamField>
+  
+  <ParamField path="virtualSubscribes" type="readonly string[]">
+    Virtual subscriptions for type safety.
+  </ParamField>
+  
+  <ParamField path="flows" type="readonly string[]">
+    Flow identifiers this step belongs to.
+  </ParamField>
+  
+  <ParamField path="includeFiles" type="readonly string[]">
+    Additional files to include with the step.
+  </ParamField>
+</ParamField>
+
+<ParamField path="handler" type="Handlers<TConfig>">
+  The handler function for processing step execution. Optional when using builder pattern.
+</ParamField>
+
+<ResponseField name="return" type="StepDefinition<TConfig> | StepBuilder<TConfig>">
+  Returns a step definition if handler is provided, otherwise returns a builder object.
+</ResponseField>
+
+## Usage Examples
+
+### Direct Handler
+
+```typescript
+import { step, http } from 'motia'
+import { z } from 'zod'
+
+export default step(
+  {
+    name: 'greet-user',
+    triggers: [http('POST', '/greet', {
+      bodySchema: z.object({ name: z.string() })
+    })]
+  },
+  async (input, ctx) => {
+    const { name } = ctx.getData()
+    return {
+      status: 200,
+      body: { message: `Hello, ${name}!` }
+    }
+  }
+)
+```
+
+### Builder Pattern
+
+```typescript
+import { step, queue } from 'motia'
+import { z } from 'zod'
+
+export default step({
+  name: 'process-order',
+  triggers: [queue('orders', {
+    input: z.object({ orderId: z.string() })
+  })]
+}).handle(async (input, ctx) => {
+  const order = ctx.getData()
+  await processOrder(order.orderId)
+})
+```
+
+## Types
+
+### `StepConfig`
+
+```typescript
+type StepConfig = {
+  name: string
+  description?: string
+  triggers: readonly TriggerConfig[]
+  enqueues?: readonly Enqueue[]
+  virtualEnqueues?: readonly Enqueue[]
+  virtualSubscribes?: readonly string[]
+  flows?: readonly string[]
+  includeFiles?: readonly string[]
+}
+```
+
+### `StepDefinition`
+
+```typescript
+type StepDefinition<TConfig extends StepConfig> = {
+  config: TConfig
+  handler: Handlers<TConfig>
+}
+```
+
+### `StepBuilder`
+
+```typescript
+type StepBuilder<TConfig extends StepConfig> = {
+  config: TConfig
+  handle: (handler: Handlers<TConfig>) => StepDefinition<TConfig>
+}
+```
+
+### `Handlers`
+
+```typescript
+type Handlers<TConfig extends StepConfig> = (
+  input: InferHandlerInput<TConfig>,
+  ctx: FlowContext<InferEnqueues<TConfig>, InferHandlerInput<TConfig>>
+) => Promise<ApiResponse | void>
+```
+
+The handler function receives:
+- `input`: The input data based on the trigger type
+- `ctx`: The flow context with utilities for state, logging, enqueuing, etc.
+
+### `StepHandler`
+
+```typescript
+type StepHandler<TInput = any, TEnqueueData = never> = (
+  input: TriggerInput<TInput>,
+  ctx: FlowContext<TEnqueueData, TriggerInput<TInput>>
+) => Promise<ApiResponse | void>
+```
+
+### `Enqueue`
+
+```typescript
+type Enqueue = string | { 
+  topic: string
+  label?: string
+  conditional?: boolean 
+}
+```
+
+## Related
+
+- [Triggers](/api/typescript/triggers)
+- [Context](/api/typescript/context)

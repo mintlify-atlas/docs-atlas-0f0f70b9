@@ -1,0 +1,415 @@
+---
+title: 'Stream Client'
+description: 'Client-side library for subscribing to real-time streams'
+---
+
+## Overview
+
+The `@motiadev/stream-client` package provides a client-side API for subscribing to real-time data streams. It supports WebSocket connections and provides reactive subscriptions to individual items and groups.
+
+## Installation
+
+```bash
+npm install @motiadev/stream-client
+```
+
+## Classes
+
+### `Stream`
+
+The main client class for managing stream connections and subscriptions.
+
+```typescript
+class Stream {
+  constructor(adapterFactory: SocketAdapterFactory)
+  
+  subscribeItem<TData extends { id: string }>(
+    streamName: string,
+    groupId: string,
+    id: string
+  ): StreamItemSubscription<TData>
+  
+  subscribeGroup<TData extends { id: string }>(
+    streamName: string,
+    groupId: string,
+    sortKey?: keyof TData
+  ): StreamGroupSubscription<TData>
+  
+  close(): void
+}
+```
+
+<ParamField path="constructor" type="function">
+  Creates a new Stream client instance.
+  
+  <ParamField path="adapterFactory" type="SocketAdapterFactory" required>
+    Factory function that creates socket adapter instances.
+    
+    ```typescript
+    type SocketAdapterFactory = () => SocketAdapter
+    ```
+  </ParamField>
+</ParamField>
+
+#### Methods
+
+<ParamField path="subscribeItem" type="function">
+  Subscribe to a specific item in a stream.
+  
+  <ParamField path="streamName" type="string" required>
+    The name of the stream.
+  </ParamField>
+  
+  <ParamField path="groupId" type="string" required>
+    The group identifier.
+  </ParamField>
+  
+  <ParamField path="id" type="string" required>
+    The item identifier.
+  </ParamField>
+  
+  <ResponseField name="return" type="StreamItemSubscription<TData>">
+    A subscription object for the specific item.
+  </ResponseField>
+</ParamField>
+
+<ParamField path="subscribeGroup" type="function">
+  Subscribe to all items in a group.
+  
+  <ParamField path="streamName" type="string" required>
+    The name of the stream.
+  </ParamField>
+  
+  <ParamField path="groupId" type="string" required>
+    The group identifier.
+  </ParamField>
+  
+  <ParamField path="sortKey" type="keyof TData">
+    Optional key to sort items by.
+  </ParamField>
+  
+  <ResponseField name="return" type="StreamGroupSubscription<TData>">
+    A subscription object for the group.
+  </ResponseField>
+</ParamField>
+
+<ParamField path="close" type="function">
+  Closes the stream connection and cleans up all subscriptions.
+</ParamField>
+
+### `StreamItemSubscription`
+
+Subscription to a single item in a stream.
+
+```typescript
+class StreamItemSubscription<TData extends { id: string }> {
+  getState(): TData | null
+  addChangeListener(listener: Listener<TData | null>): void
+  removeChangeListener(listener: Listener<TData | null>): void
+  onEvent(type: string, listener: CustomEventListener): void
+  offEvent(type: string, listener: CustomEventListener): void
+  onClose(listener: () => void): void
+  close(): void
+}
+```
+
+<ParamField path="getState" type="function">
+  Returns the current state of the item.
+  
+  <ResponseField name="return" type="TData | null">
+    The current item data or null if deleted/not yet loaded.
+  </ResponseField>
+</ParamField>
+
+<ParamField path="addChangeListener" type="function">
+  Adds a listener that is called whenever the item changes.
+  
+  <ParamField path="listener" type="Listener<TData | null>" required>
+    Callback function receiving the updated item state.
+    
+    ```typescript
+    type Listener<TData> = (state: TData | null) => void
+    ```
+  </ParamField>
+</ParamField>
+
+<ParamField path="removeChangeListener" type="function">
+  Removes a previously added change listener.
+  
+  <ParamField path="listener" type="Listener<TData | null>" required>
+    The listener to remove.
+  </ParamField>
+</ParamField>
+
+<ParamField path="onEvent" type="function">
+  Adds a listener for custom events.
+  
+  <ParamField path="type" type="string" required>
+    The custom event type to listen for.
+  </ParamField>
+  
+  <ParamField path="listener" type="CustomEventListener" required>
+    Callback function for the event.
+    
+    ```typescript
+    type CustomEventListener<TData> = (event: TData) => void
+    ```
+  </ParamField>
+</ParamField>
+
+<ParamField path="offEvent" type="function">
+  Removes a custom event listener.
+  
+  <ParamField path="type" type="string" required>
+    The event type.
+  </ParamField>
+  
+  <ParamField path="listener" type="CustomEventListener" required>
+    The listener to remove.
+  </ParamField>
+</ParamField>
+
+<ParamField path="onClose" type="function">
+  Adds a callback to be called when the subscription is closed.
+  
+  <ParamField path="listener" type="() => void" required>
+    Callback function.
+  </ParamField>
+</ParamField>
+
+<ParamField path="close" type="function">
+  Closes the subscription and stops receiving updates.
+</ParamField>
+
+### `StreamGroupSubscription`
+
+Subscription to all items in a group.
+
+```typescript
+class StreamGroupSubscription<TData extends { id: string }> {
+  getState(): TData[]
+  addChangeListener(listener: Listener<TData[]>): void
+  removeChangeListener(listener: Listener<TData[]>): void
+  onEvent(type: string, listener: CustomEventListener): void
+  offEvent(type: string, listener: CustomEventListener): void
+  onClose(listener: () => void): void
+  close(): void
+}
+```
+
+<ParamField path="getState" type="function">
+  Returns the current state of all items in the group.
+  
+  <ResponseField name="return" type="TData[]">
+    Array of all items in the group.
+  </ResponseField>
+</ParamField>
+
+<ParamField path="addChangeListener" type="function">
+  Adds a listener that is called whenever any item in the group changes.
+  
+  <ParamField path="listener" type="Listener<TData[]>" required>
+    Callback function receiving the updated group state.
+  </ParamField>
+</ParamField>
+
+<ParamField path="removeChangeListener" type="function">
+  Removes a previously added change listener.
+  
+  <ParamField path="listener" type="Listener<TData[]>" required>
+    The listener to remove.
+  </ParamField>
+</ParamField>
+
+Other methods work the same as `StreamItemSubscription`.
+
+## Types
+
+### `BaseMessage`
+
+```typescript
+type BaseMessage = {
+  streamName: string
+  groupId: string
+  id?: string
+  timestamp: number
+}
+```
+
+### `StreamEvent`
+
+```typescript
+type StreamEvent<TData extends { id: string }> =
+  | { type: 'create'; data: TData }
+  | { type: 'update'; data: TData }
+  | { type: 'delete'; data: TData }
+  | { type: 'event'; event: CustomEvent }
+```
+
+### `ItemStreamEvent`
+
+```typescript
+type ItemStreamEvent<TData extends { id: string }> = 
+  | StreamEvent<TData> 
+  | { type: 'sync'; data: TData }
+```
+
+### `GroupStreamEvent`
+
+```typescript
+type GroupStreamEvent<TData extends { id: string }> = 
+  | StreamEvent<TData> 
+  | { type: 'sync'; data: TData[] }
+```
+
+### `CustomEvent`
+
+```typescript
+type CustomEvent = {
+  type: string
+  data: any
+}
+```
+
+### `SocketAdapter`
+
+```typescript
+interface SocketAdapter {
+  send(message: string): void
+  onMessage(callback: (message: string) => void): void
+  onOpen(callback: () => void): void
+  onClose(callback: () => void): void
+  close(): void
+  isOpen(): boolean
+}
+```
+
+### `SocketAdapterFactory`
+
+```typescript
+type SocketAdapterFactory = () => SocketAdapter
+```
+
+## Usage Example
+
+### Basic Item Subscription
+
+```typescript
+import { Stream } from '@motiadev/stream-client'
+
+// Create socket adapter factory (example with WebSocket)
+const adapterFactory = () => ({
+  ws: new WebSocket('wss://your-server.com/stream'),
+  send(msg) { this.ws.send(msg) },
+  onMessage(cb) { this.ws.onmessage = (e) => cb(e.data) },
+  onOpen(cb) { this.ws.onopen = cb },
+  onClose(cb) { this.ws.onclose = cb },
+  close() { this.ws.close() },
+  isOpen() { return this.ws.readyState === WebSocket.OPEN }
+})
+
+// Create stream client
+const stream = new Stream(adapterFactory)
+
+// Subscribe to a specific item
+const subscription = stream.subscribeItem<{ id: string; message: string }>(
+  'chat',
+  'room-123',
+  'message-456'
+)
+
+// Listen for changes
+subscription.addChangeListener((item) => {
+  if (item) {
+    console.log('Message updated:', item.message)
+  } else {
+    console.log('Message deleted')
+  }
+})
+
+// Get current state
+const currentState = subscription.getState()
+
+// Clean up
+subscription.close()
+```
+
+### Group Subscription with Sorting
+
+```typescript
+interface Message {
+  id: string
+  text: string
+  timestamp: number
+}
+
+// Subscribe to all messages in a room
+const groupSub = stream.subscribeGroup<Message>(
+  'chat',
+  'room-123',
+  'timestamp' // Sort by timestamp
+)
+
+// Listen for any changes in the group
+groupSub.addChangeListener((messages) => {
+  console.log(`${messages.length} messages in room`)
+  messages.forEach(msg => {
+    console.log(`${msg.timestamp}: ${msg.text}`)
+  })
+})
+
+// Get all current messages
+const allMessages = groupSub.getState()
+```
+
+### Custom Events
+
+```typescript
+const subscription = stream.subscribeItem('notifications', 'user-123', 'alerts')
+
+// Listen for custom events
+subscription.onEvent('new-notification', (data) => {
+  console.log('New notification:', data)
+})
+
+// Remove event listener
+const handler = (data) => console.log(data)
+subscription.onEvent('custom-event', handler)
+subscription.offEvent('custom-event', handler)
+```
+
+### React Integration Example
+
+```tsx
+import { useEffect, useState } from 'react'
+import { Stream } from '@motiadev/stream-client'
+
+function ChatRoom({ roomId }) {
+  const [messages, setMessages] = useState([])
+  
+  useEffect(() => {
+    const stream = new Stream(adapterFactory)
+    const subscription = stream.subscribeGroup('chat', roomId, 'timestamp')
+    
+    subscription.addChangeListener(setMessages)
+    
+    return () => {
+      subscription.close()
+      stream.close()
+    }
+  }, [roomId])
+  
+  return (
+    <div>
+      {messages.map(msg => (
+        <div key={msg.id}>{msg.text}</div>
+      ))}
+    </div>
+  )
+}
+```
+
+## Related
+
+- [Motia Streams (Server-side)](/api/typescript/context#streams)
+- [Stream Triggers](/api/typescript/triggers#stream)

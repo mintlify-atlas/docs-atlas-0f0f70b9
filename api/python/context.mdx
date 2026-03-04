@@ -1,0 +1,473 @@
+---
+title: 'FlowContext'
+description: 'Context object passed to step handlers with utilities and state access'
+---
+
+## Overview
+
+`FlowContext` is passed as the second argument to all step handlers. It provides access to enqueue functionality, state management, streams, logging, and trigger information.
+
+## Class: FlowContext[TEnqueueData]
+
+```python
+from motia import FlowContext
+
+async def handler(input_data, ctx: FlowContext):
+    # Access context properties and methods
+    await ctx.enqueue({"topic": "next", "data": input_data})
+```
+
+Generic type parameter `TEnqueueData` represents the type of data being enqueued.
+
+### Properties
+
+<ResponseField name="enqueue" type="Callable[[Any], Awaitable[None]]">
+  Function to enqueue events to other steps. Takes event data and returns a Promise.
+</ResponseField>
+
+<ResponseField name="trace_id" type="str">
+  Unique identifier for tracing this execution across steps.
+</ResponseField>
+
+<ResponseField name="state" type="StateManager">
+  State manager for persisting and retrieving scoped state. See [StateManager](#class-statemanager).
+</ResponseField>
+
+<ResponseField name="logger" type="Logger">
+  Logger instance for structured logging.
+</ResponseField>
+
+<ResponseField name="streams" type="dict[str, Stream[Any]]">
+  Dictionary of available streams, keyed by stream name.
+</ResponseField>
+
+<ResponseField name="trigger" type="TriggerInfo">
+  Information about the trigger that fired this handler.
+</ResponseField>
+
+<ResponseField name="input_value" type="Any">
+  The raw input value received by the handler.
+</ResponseField>
+
+### Methods
+
+#### is_queue
+
+```python
+def is_queue(self) -> bool
+```
+
+Returns `True` if the trigger is a queue trigger.
+
+#### is_api
+
+```python
+def is_api(self) -> bool
+```
+
+Returns `True` if the trigger is an HTTP/API request.
+
+#### is_cron
+
+```python
+def is_cron(self) -> bool
+```
+
+Returns `True` if the trigger is a cron event.
+
+#### is_state
+
+```python
+def is_state(self) -> bool
+```
+
+Returns `True` if the trigger is a state change.
+
+#### is_stream
+
+```python
+def is_stream(self) -> bool
+```
+
+Returns `True` if the trigger is a stream event.
+
+#### get_data
+
+```python
+def get_data(self) -> Any
+```
+
+Extract the data payload from the input, regardless of trigger type.
+
+<ResponseField name="return" type="Any">
+  - For HTTP triggers: returns `request.body`
+  - For queue triggers: returns the queue data directly
+  - For cron triggers: returns `None`
+  - For state/stream triggers: returns the input value
+</ResponseField>
+
+#### match
+
+```python
+async def match(self, handlers: dict[str, Callable]) -> Any
+```
+
+Match and execute handlers based on trigger type. Useful for multi-trigger steps.
+
+<ParamField path="handlers" type="dict[str, Callable]" required>
+  Dictionary mapping trigger types to handler functions:
+  - `"queue"`: `async (input) -> Any`
+  - `"http"` or `"api"`: `async (request) -> ApiResponse`
+  - `"cron"`: `async () -> Any`
+  - `"state"`: `async (input) -> Any`
+  - `"stream"`: `async (input) -> Any`
+  - `"default"`: `async (input) -> Any` (fallback)
+</ParamField>
+
+<ResponseField name="return" type="Any">
+  The result from the matched handler.
+</ResponseField>
+
+## Class: StateManager
+
+Manages scoped state for your application.
+
+### Methods
+
+#### get
+
+```python
+async def get(self, scope: str, key: str) -> Any | None
+```
+
+Get a value from the state.
+
+<ParamField path="scope" type="str" required>
+  The scope/group identifier.
+</ParamField>
+
+<ParamField path="key" type="str" required>
+  The item key within the scope.
+</ParamField>
+
+<ResponseField name="return" type="Any | None">
+  The stored value, or `None` if not found.
+</ResponseField>
+
+#### set
+
+```python
+async def set(self, scope: str, key: str, value: Any) -> Any
+```
+
+Set a value in the state.
+
+<ParamField path="scope" type="str" required>
+  The scope/group identifier.
+</ParamField>
+
+<ParamField path="key" type="str" required>
+  The item key within the scope.
+</ParamField>
+
+<ParamField path="value" type="Any" required>
+  The value to store.
+</ParamField>
+
+<ResponseField name="return" type="Any">
+  The stored value.
+</ResponseField>
+
+#### update
+
+```python
+async def update(self, scope: str, key: str, ops: list[dict[str, Any]]) -> Any
+```
+
+Update a value using update operations.
+
+<ParamField path="scope" type="str" required>
+  The scope/group identifier.
+</ParamField>
+
+<ParamField path="key" type="str" required>
+  The item key within the scope.
+</ParamField>
+
+<ParamField path="ops" type="list[dict[str, Any]]" required>
+  List of update operations to apply.
+</ParamField>
+
+<ResponseField name="return" type="Any">
+  The updated value.
+</ResponseField>
+
+#### delete
+
+```python
+async def delete(self, scope: str, key: str) -> Any | None
+```
+
+Delete a value from the state.
+
+<ParamField path="scope" type="str" required>
+  The scope/group identifier.
+</ParamField>
+
+<ParamField path="key" type="str" required>
+  The item key to delete.
+</ParamField>
+
+<ResponseField name="return" type="Any | None">
+  The deleted value, or `None` if not found.
+</ResponseField>
+
+#### list
+
+```python
+async def list(self, scope: str) -> list[Any]
+```
+
+List all items in a scope.
+
+<ParamField path="scope" type="str" required>
+  The scope/group identifier.
+</ParamField>
+
+<ResponseField name="return" type="list[Any]">
+  List of all items in the scope.
+</ResponseField>
+
+#### list_groups
+
+```python
+async def list_groups(self) -> list[str]
+```
+
+List all scope IDs.
+
+<ResponseField name="return" type="list[str]">
+  List of all scope identifiers.
+</ResponseField>
+
+#### clear
+
+```python
+async def clear(self, scope: str) -> None
+```
+
+Clear all items in a scope.
+
+<ParamField path="scope" type="str" required>
+  The scope/group identifier to clear.
+</ParamField>
+
+## Class: Stream[TData]
+
+Manages distributed stream state.
+
+### Methods
+
+#### get
+
+```python
+async def get(self, group_id: str, item_id: str) -> TData | None
+```
+
+Get an item from the stream.
+
+<ParamField path="group_id" type="str" required>
+  The group identifier.
+</ParamField>
+
+<ParamField path="item_id" type="str" required>
+  The item identifier.
+</ParamField>
+
+<ResponseField name="return" type="TData | None">
+  The stream item, or `None` if not found.
+</ResponseField>
+
+#### set
+
+```python
+async def set(self, group_id: str, item_id: str, data: TData) -> Any
+```
+
+Set an item in the stream.
+
+<ParamField path="group_id" type="str" required>
+  The group identifier.
+</ParamField>
+
+<ParamField path="item_id" type="str" required>
+  The item identifier.
+</ParamField>
+
+<ParamField path="data" type="TData" required>
+  The data to store.
+</ParamField>
+
+<ResponseField name="return" type="Any">
+  Result of the set operation.
+</ResponseField>
+
+#### delete
+
+```python
+async def delete(self, group_id: str, item_id: str) -> None
+```
+
+Delete an item from the stream.
+
+#### list
+
+```python
+async def list(self, group_id: str) -> list[TData]
+```
+
+List all items in a group.
+
+<ParamField path="group_id" type="str" required>
+  The group identifier.
+</ParamField>
+
+<ResponseField name="return" type="list[TData]">
+  List of all items in the group.
+</ResponseField>
+
+#### update
+
+```python
+async def update(self, group_id: str, item_id: str, ops: list[dict[str, Any]]) -> Any
+```
+
+Update an item using update operations.
+
+#### list_groups
+
+```python
+async def list_groups(self) -> list[str]
+```
+
+List all group IDs for the stream.
+
+## Type: TriggerInfo
+
+Information about the trigger that fired.
+
+### Fields
+
+<ResponseField name="type" type="'http' | 'queue' | 'cron' | 'state' | 'stream'">
+  The trigger type.
+</ResponseField>
+
+<ResponseField name="index" type="int | None">
+  Index of the trigger in the step's trigger list.
+</ResponseField>
+
+<ResponseField name="path" type="str | None">
+  HTTP path (API triggers only).
+</ResponseField>
+
+<ResponseField name="method" type="str | None">
+  HTTP method (API triggers only).
+</ResponseField>
+
+<ResponseField name="topic" type="str | None">
+  Queue topic (queue triggers only).
+</ResponseField>
+
+<ResponseField name="expression" type="str | None">
+  Cron expression (cron triggers only).
+</ResponseField>
+
+## Usage Examples
+
+### Using State
+
+```python
+async def handler(data, ctx: FlowContext):
+    # Get state
+    counter = await ctx.state.get("global", "request-count") or 0
+    
+    # Update state
+    await ctx.state.set("global", "request-count", counter + 1)
+    
+    # List all items in scope
+    items = await ctx.state.list("global")
+```
+
+### Using Streams
+
+```python
+async def handler(data, ctx: FlowContext):
+    chat_stream = ctx.streams["chat"]
+    
+    # Add message to stream
+    await chat_stream.set(
+        group_id="room-123",
+        item_id="msg-456",
+        data={"text": "Hello", "user": "alice"}
+    )
+    
+    # Get all messages in room
+    messages = await chat_stream.list(group_id="room-123")
+```
+
+### Enqueuing Events
+
+```python
+async def handler(data, ctx: FlowContext):
+    # Process data
+    result = process(data)
+    
+    # Enqueue to next step
+    await ctx.enqueue({
+        "topic": "next-step",
+        "data": result
+    })
+```
+
+### Multi-Trigger Routing
+
+```python
+async def handler(input_data, ctx: FlowContext):
+    return await ctx.match({
+        "http": async def handle_http(req):
+            return {"status": 200, "body": {"data": req.body}},
+        
+        "queue": async def handle_queue(data):
+            await ctx.enqueue({"topic": "processed", "data": data}),
+        
+        "cron": async def handle_cron():
+            await cleanup_old_data(),
+        
+        "default": async def handle_default(data):
+            ctx.logger.info(f"Unhandled trigger: {ctx.trigger.type}")
+    })
+```
+
+### Checking Trigger Type
+
+```python
+async def handler(input_data, ctx: FlowContext):
+    if ctx.is_api():
+        # Handle HTTP request
+        return {"status": 200, "body": {"ok": True}}
+    
+    elif ctx.is_queue():
+        # Handle queue message
+        data = ctx.get_data()
+        await process_queue_data(data)
+    
+    elif ctx.is_cron():
+        # Handle scheduled task
+        await run_periodic_task()
+```
+
+## Related
+
+- [Motia](/api/python/motia) - Runtime manager
+- [Step](/api/python/step) - Step definitions
+- [Triggers](/api/python/triggers) - Trigger configurations

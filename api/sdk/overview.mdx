@@ -1,0 +1,253 @@
+---
+title: SDK Overview
+description: Multi-language SDK for the III Engine - a WebSocket-based function orchestration platform
+---
+
+The III SDK provides a unified interface for building distributed applications with function registration, invocation, and trigger management. It enables seamless communication between services through a WebSocket-based engine.
+
+## Supported Languages
+
+The III SDK is available in three languages:
+
+<CardGroup cols={3}>
+  <Card title="Node.js" icon="node-js" href="/api/sdk/nodejs">
+    TypeScript/JavaScript SDK with full async support and OpenTelemetry integration
+  </Card>
+  <Card title="Python" icon="python" href="/api/sdk/python">
+    Async Python SDK with function registration and trigger management
+  </Card>
+  <Card title="Rust" icon="rust" href="/api/sdk/rust">
+    High-performance async Rust SDK with automatic reconnection
+  </Card>
+</CardGroup>
+
+## Core Concepts
+
+### Functions
+
+Functions are the basic unit of work in the III Engine. You register functions that can be invoked by other services or triggered by events.
+
+### Triggers
+
+Triggers are event sources that invoke functions. Common trigger types include:
+- **HTTP** - API endpoints that invoke functions
+- **Events** - Event-driven function invocation
+- **Schedules** - Time-based function execution
+- **Custom** - Define your own trigger types
+
+### Invocations
+
+Invocations are how you call functions:
+- **Synchronous** - Wait for the function result
+- **Asynchronous** - Fire-and-forget (no result returned)
+
+## Architecture
+
+```mermaid
+graph LR
+    A[Worker 1] <-->|WebSocket| C[III Engine]
+    B[Worker 2] <-->|WebSocket| C
+    D[Worker 3] <-->|WebSocket| C
+    C -->|Routes| E[Function Calls]
+    C -->|Manages| F[Triggers]
+    C -->|Collects| G[Telemetry]
+```
+
+The III SDK communicates with the III Engine via WebSocket connections. The engine acts as a central orchestrator for:
+
+- **Function Registry** - Keeps track of all registered functions
+- **Function Routing** - Routes invocations to the appropriate worker
+- **Trigger Management** - Manages trigger registration and execution
+- **Inter-service Communication** - Enables workers to call each other's functions
+- **Telemetry & Observability** - Collects traces, metrics, and logs
+
+## Key Features
+
+### Function Registration
+
+Register callable functions that can be invoked by other services or triggers:
+
+<CodeGroup>
+```typescript Node.js
+iii.registerFunction({ id: 'myFunction' }, (req) => {
+  return { status_code: 200, body: { message: 'Hello, world!' } }
+})
+```
+
+```python Python
+async def my_function(data):
+    return {"result": "success"}
+
+iii.register_function("my.function", my_function)
+```
+
+```rust Rust
+iii.register_function("my.function", |input| async move {
+    Ok(json!({ "message": "Hello, world!", "input": input }))
+});
+```
+</CodeGroup>
+
+### Function Invocation
+
+Call functions synchronously or asynchronously:
+
+<CodeGroup>
+```typescript Node.js
+// Synchronous
+const result = await iii.call('myFunction', { param: 'value' })
+
+// Asynchronous (fire-and-forget)
+iii.callVoid('myFunction', { param: 'value' })
+```
+
+```python Python
+# Synchronous
+result = await iii.call("my.function", {"param": "value"})
+
+# Asynchronous (fire-and-forget)
+iii.call_void("my.function", {"param": "value"})
+```
+
+```rust Rust
+// Synchronous
+let result: Value = iii.call("my.function", json!({ "param": "value" })).await?;
+
+// Asynchronous (fire-and-forget)
+iii.call_void("my.function", json!({ "param": "value" }))?;
+```
+</CodeGroup>
+
+### Trigger Management
+
+Create triggers to automatically invoke functions:
+
+<CodeGroup>
+```typescript Node.js
+iii.registerTrigger({
+  type: 'http',
+  function_id: 'myFunction',
+  config: { api_path: '/hello', http_method: 'POST' },
+})
+```
+
+```python Python
+iii.register_trigger(
+    type="http",
+    function_id="my.function",
+    config={"api_path": "/hello", "http_method": "POST"}
+)
+```
+
+```rust Rust
+iii.register_trigger(
+    "http",
+    "my.function",
+    json!({ "api_path": "/hello", "http_method": "POST" })
+)?;
+```
+</CodeGroup>
+
+### Context-Aware Logging
+
+Built-in logging with execution context:
+
+<CodeGroup>
+```typescript Node.js
+import { getContext } from 'iii-sdk'
+
+iii.registerFunction({ id: 'myFunction' }, (req) => {
+  const { logger } = getContext()
+  logger.info('Processing request', { data: req })
+  return { status_code: 200 }
+})
+```
+
+```python Python
+from iii import get_context
+
+async def my_function(data):
+    ctx = get_context()
+    ctx.logger.info("Processing request", extra={"data": data})
+    return {"result": "success"}
+```
+
+```rust Rust
+use iii_sdk::{get_context, Value};
+
+iii.register_function("my.function", |input: Value| async move {
+    let ctx = get_context();
+    ctx.logger.info("Processing request", Some(&[("data", &input)]));
+    Ok(json!({ "result": "success" }))
+});
+```
+</CodeGroup>
+
+### OpenTelemetry Integration
+
+Full observability with traces, metrics, and logs (Node.js and Rust):
+
+- Automatic trace context propagation
+- Distributed tracing across function calls
+- Metrics collection and reporting
+- Structured logging with correlation IDs
+
+### Automatic Reconnection
+
+Resilient WebSocket connections with automatic reconnection:
+
+- Exponential backoff with jitter
+- Configurable retry limits and delays
+- Automatic re-registration of functions and triggers
+- Connection state monitoring
+
+## Installation
+
+<CodeGroup>
+```bash Node.js
+npm install iii-sdk
+```
+
+```bash Python
+pip install iii-sdk
+```
+
+```toml Rust
+[dependencies]
+iii-sdk = "0.1"
+```
+</CodeGroup>
+
+## Quick Start
+
+See the language-specific documentation for detailed usage:
+
+- [Node.js SDK](/api/sdk/nodejs)
+- [Python SDK](/api/sdk/python)
+- [Rust SDK](/api/sdk/rust)
+
+## Engine Functions
+
+The III Engine provides built-in functions that you can call from any SDK:
+
+- `engine::functions::list` - List all registered functions
+- `engine::workers::list` - List all connected workers
+- `engine::workers::register` - Register worker metadata
+- `engine::channels::create` - Create streaming channels for data transfer
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="Node.js API" icon="code" href="/api/sdk/nodejs">
+    Explore the Node.js SDK API reference
+  </Card>
+  <Card title="Python API" icon="code" href="/api/sdk/python">
+    Explore the Python SDK API reference
+  </Card>
+  <Card title="Rust API" icon="code" href="/api/sdk/rust">
+    Explore the Rust SDK API reference
+  </Card>
+  <Card title="Examples" icon="books" href="/examples/hello-world">
+    Browse SDK examples and tutorials
+  </Card>
+</CardGroup>

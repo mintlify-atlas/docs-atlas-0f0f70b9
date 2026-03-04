@@ -1,0 +1,130 @@
+---
+title: "Deployment Overview"
+description: "Understanding Motia's deployment architecture and components"
+---
+
+## Architecture
+
+Motia consists of two primary components that work together to provide a distributed backend orchestration system:
+
+1. **Engine**: The central orchestration server that coordinates workers, manages state, and routes invocations
+2. **Workers**: SDK-based processes that register functions and respond to invocations
+
+```
+┌─────────────────────────────────────────────────────────┐
+│                     Engine (iii)                        │
+│  ┌──────────┐  ┌──────────┐  ┌──────────┐             │
+│  │   HTTP   │  │  Stream  │  │   Cron   │             │
+│  │   :3111  │  │  :3112   │  │          │             │
+│  └──────────┘  └──────────┘  └──────────┘             │
+│  ┌──────────┐  ┌──────────┐  ┌──────────┐             │
+│  │  Queue   │  │  PubSub  │  │   OTEL   │             │
+│  │          │  │          │  │  :9464   │             │
+│  └──────────┘  └──────────┘  └──────────┘             │
+│                                                         │
+│              WebSocket :49134                           │
+└─────────────────────────────────────────────────────────┘
+         │              │              │
+         ▼              ▼              ▼
+   ┌──────────┐   ┌──────────┐   ┌──────────┐
+   │ Worker 1 │   │ Worker 2 │   │ Worker N │
+   │ Node.js  │   │  Python  │   │   Rust   │
+   └──────────┘   └──────────┘   └──────────┘
+```
+
+## Core Components
+
+### Engine
+
+The engine is a Rust-based binary that provides:
+
+- **WebSocket Server** (port 49134): Accepts worker connections and manages the function registry
+- **REST API** (port 3111): Exposes registered functions as HTTP endpoints
+- **Stream API** (port 3112): Real-time state synchronization over WebSocket
+- **Metrics** (port 9464): Prometheus-compatible metrics endpoint
+
+### Workers
+
+Workers connect to the engine via WebSocket and:
+
+- Register functions with unique IDs
+- Register triggers (HTTP routes, cron schedules, queue subscriptions)
+- Execute function invocations and return results
+- Can be written in any language with an SDK (Node.js, Python, Rust)
+
+## Deployment Models
+
+### Development
+
+For local development, run the engine directly:
+
+```bash
+iii --config config.yaml
+```
+
+The engine loads default modules if no config is provided: HTTP, Queue, Cron, Stream, and Observability.
+
+### Docker
+
+Use Docker for containerized deployments:
+
+```bash
+docker pull iiidev/iii:latest
+docker run -p 3111:3111 -p 49134:49134 \
+  -v ./config.yaml:/app/config.yaml:ro \
+  iiidev/iii:latest
+```
+
+See [Docker Deployment](/deployment/docker) for complete setup.
+
+### Production
+
+Production deployments should include:
+
+- Reverse proxy (Caddy, Nginx) for TLS termination
+- External Redis for state persistence
+- External RabbitMQ for queue module (optional)
+- Hardened container security settings
+- Environment-based configuration
+- Monitoring and observability
+
+See [Production Deployment](/deployment/production) for best practices.
+
+## Stateful Dependencies
+
+Certain modules require external services:
+
+| Module | Dependency | Purpose | Required |
+|--------|-----------|---------|----------|
+| Queue | Redis | Message queue backend | Optional |
+| Stream | Redis | State synchronization | Optional |
+| Cron | KV Store | Distributed lock coordination | No (uses file-based KV) |
+| State | KV Store | Persistent state storage | No (uses file-based KV) |
+
+## Scaling Considerations
+
+### Horizontal Scaling
+
+- **Engine**: Can run multiple instances behind a load balancer for HTTP traffic
+- **Workers**: Scale independently by adding more worker processes
+- **WebSocket**: Sticky sessions required for worker connections
+
+### Vertical Scaling
+
+- Engine is lightweight (written in Rust, runs on distroless container)
+- Memory usage scales with number of active workers and in-flight invocations
+- CPU usage depends on invocation throughput and module configuration
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="Docker Deployment" icon="docker" href="/deployment/docker">
+    Deploy using Docker Compose with full stack
+  </Card>
+  <Card title="Production Setup" icon="shield" href="/deployment/production">
+    Security hardening and production best practices
+  </Card>
+  <Card title="Configuration" icon="gear" href="/deployment/configuration">
+    Module configuration and environment variables
+  </Card>
+</CardGroup>

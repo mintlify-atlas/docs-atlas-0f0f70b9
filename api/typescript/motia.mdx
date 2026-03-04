@@ -1,0 +1,115 @@
+---
+title: 'Motia'
+description: 'Main Motia class for managing steps and streams'
+---
+
+## Overview
+
+The `Motia` class is the core class for building AI-powered applications with Motia. It manages steps, streams, and handles the registration of triggers and handlers.
+
+## Exports
+
+### Main Class
+
+#### `Motia`
+
+The main class for managing Motia applications.
+
+```typescript
+class Motia {
+  public streams: Record<string, Stream<unknown>>
+  
+  public addStep(
+    config: StepConfig,
+    stepPath: string,
+    handler: StepHandler<unknown>,
+    filePath: string
+  ): void
+  
+  public addStream(config: StreamConfig, streamPath: string): void
+  
+  public initialize(): void
+}
+```
+
+<ParamField path="streams" type="Record<string, Stream<unknown>>">
+  A dictionary of registered streams indexed by stream name.
+</ParamField>
+
+##### Methods
+
+<ParamField path="addStep" type="function">
+  Registers a step with its configuration and handler.
+  
+  <ParamField path="config" type="StepConfig">
+    The step configuration defining name, triggers, and other settings.
+  </ParamField>
+  
+  <ParamField path="stepPath" type="string">
+    The path identifier for the step.
+  </ParamField>
+  
+  <ParamField path="handler" type="StepHandler<unknown>">
+    The handler function that processes step executions.
+  </ParamField>
+  
+  <ParamField path="filePath" type="string">
+    The file path where the step is defined.
+  </ParamField>
+</ParamField>
+
+<ParamField path="addStream" type="function">
+  Registers a stream with its configuration.
+  
+  <ParamField path="config" type="StreamConfig">
+    The stream configuration.
+  </ParamField>
+  
+  <ParamField path="streamPath" type="string">
+    The path identifier for the stream.
+  </ParamField>
+</ParamField>
+
+<ParamField path="initialize" type="function">
+  Initializes the Motia instance, registering all configured triggers and handlers.
+</ParamField>
+
+### Helper Functions
+
+#### `getInstance`
+
+```typescript
+function getInstance(): IIIInstance
+```
+
+Returns the singleton instance of the III SDK.
+
+#### `initIII`
+
+```typescript
+function initIII(): void
+```
+
+Initializes the III SDK instance.
+
+#### `generateStepId`
+
+```typescript
+function generateStepId(stepName: string): string
+```
+
+Generates a unique identifier for a step.
+
+<ParamField path="stepName" type="string">
+  The name of the step.
+</ParamField>
+
+<ResponseField name="return" type="string">
+  A unique step identifier.
+</ResponseField>
+
+## Related Types
+
+- [StepConfig](/api/typescript/step#stepconfig)
+- [StreamConfig](/api/typescript/context#streamconfig)
+- [StepHandler](/api/typescript/step#stephandler)

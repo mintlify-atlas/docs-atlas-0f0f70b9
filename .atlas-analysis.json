@@ -1,0 +1,170 @@
+{
+  "projectType": "framework",
+  "projectName": "Motia",
+  "projectDescription": "Multi-language backend framework that unifies APIs, background jobs, queues, workflows, streams, and AI agents with a single core primitive.",
+  "theme": "aspen",
+  "primaryColor": "#2e7cf6",
+  "lightColor": "#94c4e8",
+  "darkColor": "#f4f4f4",
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Getting Started",
+            "pages": [
+              "introduction",
+              "quickstart",
+              "installation",
+              "your-first-step"
+            ]
+          },
+          {
+            "group": "Core Concepts",
+            "pages": [
+              "concepts/steps",
+              "concepts/triggers",
+              "concepts/context",
+              "concepts/discovery",
+              "concepts/iii-engine"
+            ]
+          },
+          {
+            "group": "Triggers",
+            "pages": [
+              "triggers/http",
+              "triggers/queue",
+              "triggers/cron",
+              "triggers/state",
+              "triggers/stream"
+            ]
+          },
+          {
+            "group": "Features",
+            "pages": [
+              "features/state-management",
+              "features/streaming",
+              "features/ai-agents",
+              "features/workflows",
+              "features/observability"
+            ]
+          },
+          {
+            "group": "Deployment",
+            "pages": [
+              "deployment/overview",
+              "deployment/docker",
+              "deployment/production",
+              "deployment/configuration"
+            ]
+          },
+          {
+            "group": "Guides",
+            "pages": [
+              "guides/building-apis",
+              "guides/background-jobs",
+              "guides/real-time-streaming",
+              "guides/ai-integration",
+              "guides/multi-language"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "API Reference",
+        "groups": [
+          {
+            "group": "TypeScript/JavaScript",
+            "pages": [
+              "api/typescript/motia",
+              "api/typescript/step",
+              "api/typescript/context",
+              "api/typescript/triggers",
+              "api/typescript/stream-client"
+            ]
+          },
+          {
+            "group": "Python",
+            "pages": [
+              "api/python/motia",
+              "api/python/step",
+              "api/python/context",
+              "api/python/triggers"
+            ]
+          },
+          {
+            "group": "iii SDK",
+            "pages": [
+              "api/sdk/overview",
+              "api/sdk/nodejs",
+              "api/sdk/python",
+              "api/sdk/rust"
+            ]
+          },
+          {
+            "group": "iii Engine",
+            "pages": [
+              "api/engine/overview",
+              "api/engine/modules",
+              "api/engine/protocol",
+              "api/engine/configuration"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "Examples",
+        "groups": [
+          {
+            "group": "Tutorials",
+            "pages": [
+              "examples/hello-world",
+              "examples/todo-api",
+              "examples/message-queue",
+              "examples/scheduled-tasks"
+            ]
+          },
+          {
+            "group": "Advanced Examples",
+            "pages": [
+              "examples/ai-chatbot",
+              "examples/real-time-dashboard",
+              "examples/workflow-orchestration",
+              "examples/multi-language-app"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "Unified backend primitive (Steps) for all backend patterns",
+    "Multi-language support: TypeScript, JavaScript, Python, Rust",
+    "Built-in HTTP API, Queue, Cron, State, and Stream modules",
+    "Auto-discovery and registration of functions and triggers",
+    "Real-time streaming with WebSocket support",
+    "State management with reactive triggers",
+    "Built-in observability with OpenTelemetry",
+    "Production-ready with iii Console dashboard",
+    "CLI for project scaffolding and management",
+    "Rust-powered engine for high performance"
+  ],
+  "publicApiSurface": [
+    "motia.step() - Define a step with config and handler",
+    "context.enqueue() - Enqueue messages to topics",
+    "context.call() - Invoke other steps",
+    "context.logger - Context-aware logging",
+    "context.state - State management operations",
+    "context.stream - Real-time streaming operations",
+    "triggers.http - HTTP API endpoints",
+    "triggers.queue - Queue subscriptions",
+    "triggers.cron - Scheduled tasks",
+    "triggers.state - State change reactions",
+    "triggers.stream - Stream subscriptions",
+    "iii.registerFunction() - Register functions with engine",
+    "iii.registerTrigger() - Register triggers with engine",
+    "iii.call() - Invoke functions via SDK",
+    "StreamClient - Client for real-time streaming"
+  ]
+}
